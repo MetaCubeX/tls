@@ -9,7 +9,6 @@ import (
 	"crypto/ecdh"
 	"crypto/fips140"
 	"crypto/hmac"
-	"crypto/internal/fips140/tls13"
 	"crypto/mlkem"
 	"crypto/subtle"
 	"errors"
@@ -25,7 +24,7 @@ import (
 func (c *cipherSuiteTLS13) nextTrafficSecret(trafficSecret []byte) []byte {
 	var nextTrafficSecret []byte
 	subtle.WithDataIndependentTiming(func() {
-		nextTrafficSecret = tls13.ExpandLabel(c.hash.New, trafficSecret, "traffic upd", nil, c.hash.Size())
+		nextTrafficSecret = tls13ExpandLabel(c.hash.New, trafficSecret, "traffic upd", nil, c.hash.Size())
 	})
 	return nextTrafficSecret
 }
@@ -33,8 +32,8 @@ func (c *cipherSuiteTLS13) nextTrafficSecret(trafficSecret []byte) []byte {
 // trafficKey generates traffic keys according to RFC 8446, Section 7.3.
 func (c *cipherSuiteTLS13) trafficKey(trafficSecret []byte) (key, iv []byte) {
 	subtle.WithDataIndependentTiming(func() {
-		key = tls13.ExpandLabel(c.hash.New, trafficSecret, "key", nil, c.keyLen)
-		iv = tls13.ExpandLabel(c.hash.New, trafficSecret, "iv", nil, aeadNonceLength)
+		key = tls13ExpandLabel(c.hash.New, trafficSecret, "key", nil, c.keyLen)
+		iv = tls13ExpandLabel(c.hash.New, trafficSecret, "iv", nil, aeadNonceLength)
 	})
 	return
 }
@@ -45,7 +44,7 @@ func (c *cipherSuiteTLS13) trafficKey(trafficSecret []byte) (key, iv []byte) {
 func (c *cipherSuiteTLS13) finishedHash(baseKey []byte, transcript hash.Hash) []byte {
 	var h []byte
 	subtle.WithDataIndependentTiming(func() {
-		finishedKey := tls13.ExpandLabel(c.hash.New, baseKey, "finished", nil, c.hash.Size())
+		finishedKey := tls13ExpandLabel(c.hash.New, baseKey, "finished", nil, c.hash.Size())
 		verifyData := hmac.New(c.hash.New, finishedKey)
 		verifyData.Write(transcript.Sum(nil))
 		h = verifyData.Sum(nil)
@@ -55,8 +54,8 @@ func (c *cipherSuiteTLS13) finishedHash(baseKey []byte, transcript hash.Hash) []
 
 // exportKeyingMaterial implements RFC5705 exporters for TLS 1.3 according to
 // RFC 8446, Section 7.5.
-func (c *cipherSuiteTLS13) exportKeyingMaterial(s *tls13.MasterSecret, transcript hash.Hash) func(string, []byte, int) ([]byte, error) {
-	var expMasterSecret *tls13.ExporterMasterSecret
+func (c *cipherSuiteTLS13) exportKeyingMaterial(s *tls13MasterSecret, transcript hash.Hash) func(string, []byte, int) ([]byte, error) {
+	var expMasterSecret *tls13ExporterMasterSecret
 	subtle.WithDataIndependentTiming(func() {
 		expMasterSecret = s.ExporterMasterSecret(transcript)
 	})

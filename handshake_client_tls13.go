@@ -10,7 +10,6 @@ import (
 	"crypto"
 	"crypto/hkdf"
 	"crypto/hmac"
-	"crypto/internal/fips140/tls13"
 	"crypto/rsa"
 	"crypto/subtle"
 	"errors"
@@ -27,7 +26,7 @@ type clientHandshakeStateTLS13 struct {
 	keyShareKeys map[CurveID]*keySharePrivateKeys
 
 	session     *SessionState
-	earlySecret *tls13.EarlySecret
+	earlySecret *tls13EarlySecret
 	binderKey   []byte
 
 	certReq       *certificateRequestMsgTLS13
@@ -35,7 +34,7 @@ type clientHandshakeStateTLS13 struct {
 	sentDummyCCS  bool
 	suite         *cipherSuiteTLS13
 	transcript    hash.Hash
-	masterSecret  *tls13.MasterSecret
+	masterSecret  *tls13MasterSecret
 	trafficSecret []byte // client_application_traffic_secret_0
 
 	echContext *echClientContext
@@ -97,7 +96,7 @@ func (hs *clientHandshakeStateTLS13) handshake() error {
 		}
 		var acceptConfirmation []byte
 		subtle.WithDataIndependentTiming(func() {
-			acceptConfirmation = tls13.ExpandLabel(h, prk, "ech accept confirmation", confTranscript.Sum(nil), 8)
+			acceptConfirmation = tls13ExpandLabel(h, prk, "ech accept confirmation", confTranscript.Sum(nil), 8)
 		})
 		if subtle.ConstantTimeCompare(acceptConfirmation, hs.serverHello.random[len(hs.serverHello.random)-8:]) == 1 {
 			hs.hello = hs.echContext.innerHello
@@ -283,7 +282,7 @@ func (hs *clientHandshakeStateTLS13) processHelloRetryRequest() error {
 			}
 			var acceptConfirmation []byte
 			subtle.WithDataIndependentTiming(func() {
-				acceptConfirmation = tls13.ExpandLabel(h, prk, "hrr ech accept confirmation", confTranscript.Sum(nil), 8)
+				acceptConfirmation = tls13ExpandLabel(h, prk, "hrr ech accept confirmation", confTranscript.Sum(nil), 8)
 			})
 			if subtle.ConstantTimeCompare(acceptConfirmation, hs.serverHello.encryptedClientHello) == 1 {
 				hello = hs.echContext.innerHello
@@ -502,7 +501,7 @@ func (hs *clientHandshakeStateTLS13) establishHandshakeKeys() error {
 	var clientSecret, serverSecret []byte
 	subtle.WithDataIndependentTiming(func() {
 		if !hs.usingPSK {
-			earlySecret = tls13.NewEarlySecret(hs.suite.hash.New, nil)
+			earlySecret = tls13NewEarlySecret(hs.suite.hash.New, nil)
 		}
 		handshakeSecret := earlySecret.HandshakeSecret(sharedKey)
 		clientSecret = handshakeSecret.ClientHandshakeTrafficSecret(hs.transcript)
@@ -904,7 +903,7 @@ func (c *Conn) handleNewSessionTicket(msg *newSessionTicketMsgTLS13) error {
 
 	var psk []byte
 	subtle.WithDataIndependentTiming(func() {
-		psk = tls13.ExpandLabel(cipherSuite.hash.New, c.resumptionSecret, "resumption",
+		psk = tls13ExpandLabel(cipherSuite.hash.New, c.resumptionSecret, "resumption",
 			msg.nonce, cipherSuite.hash.Size())
 	})
 

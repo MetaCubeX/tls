@@ -11,7 +11,6 @@ import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/hpke"
-	"crypto/internal/fips140/tls13"
 	"crypto/mldsa"
 	"crypto/rsa"
 	"crypto/subtle"
@@ -403,7 +402,7 @@ func (c *Conn) clientHandshake(ctx context.Context) (err error) {
 var fips140ems = godebug.New("fips140ems")
 
 func (c *Conn) loadSession(hello *clientHelloMsg) (
-	session *SessionState, earlySecret *tls13.EarlySecret, binderKey []byte, err error) {
+	session *SessionState, earlySecret *tls13EarlySecret, binderKey []byte, err error) {
 	if c.config.SessionTicketsDisabled || c.config.ClientSessionCache == nil {
 		return nil, nil, nil, nil
 	}
@@ -566,7 +565,7 @@ func (c *Conn) loadSession(hello *clientHelloMsg) (
 
 	// Compute the PSK binders. See RFC 8446, Section 4.2.11.2.
 	subtle.WithDataIndependentTiming(func() {
-		earlySecret = tls13.NewEarlySecret(cipherSuite.hash.New, session.secret)
+		earlySecret = tls13NewEarlySecret(cipherSuite.hash.New, session.secret)
 		binderKey = earlySecret.ResumptionBinderKey()
 	})
 	transcript := cipherSuite.hash.New()
