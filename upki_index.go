@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
-package upki
+package tls
 
 import (
 	"bytes"
@@ -40,33 +40,33 @@ import (
 // The legacy "upkiidx0" format encoded num_filenames and filter_index as u8;
 // it is not supported.
 const (
-	IndexFilename = "index.bin"
-	indexMagic    = "upkiidx1"
-	filenameSize  = 32 // NULL-padded filename slot, restricted ASCII
+	upkiIndexFilename = "index.bin"
+	upkiIndexMagic    = "upkiidx1"
+	upkiFilenameSize  = 32 // NULL-padded filename slot, restricted ASCII
 
-	headerSize      = 8 + 2 + 4  // 8 byte magic + num_filenames(u16) + num_log_ids(u32)
-	logDirEntrySize = 32 + 8 + 2 // 32 byte log_id + entry-section offset(u64) + count(u16)
-	entrySize       = 2 + 8 + 8  // filter_idx(u16) + min_ts(u64) + max_ts(u64)
+	upkiHeaderSize      = 8 + 2 + 4  // 8 byte magic + num_filenames(u16) + num_log_ids(u32)
+	upkiLogDirEntrySize = 32 + 8 + 2 // 32 byte log_id + entry-section offset(u64) + count(u16)
+	upkiEntrySize       = 2 + 8 + 8  // filter_idx(u16) + min_ts(u64) + max_ts(u64)
 )
 
 var (
-	// ErrNoData reports that the cache index is absent or inaccessible.
-	ErrNoData = errors.New("upki: no revocation data")
+	// upkiErrNoData reports that the cache index is absent or inaccessible.
+	upkiErrNoData = errors.New("upki: no revocation data")
 
-	errInvalidIndex = errors.New("upki: invalid index")
+	upkiErrInvalidIndex = errors.New("upki: invalid index")
 )
 
-// OpenIndex opens the UPKI index at path. If the path is missing, a parent
-// is not a directory, or access is denied, the error wraps ErrNoData.
-func OpenIndex(path string) (*os.File, error) {
-	f, err := openCacheFile(path)
+// upkiOpenIndex opens the UPKI index at path. If the path is missing, a parent
+// is not a directory, or access is denied, the error wraps upkiErrNoData.
+func upkiOpenIndex(path string) (*os.File, error) {
+	f, err := upkiOpenCacheFile(path)
 	if errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) || errors.Is(err, os.ErrPermission) {
-		return nil, fmt.Errorf("%w: %w", ErrNoData, err)
+		return nil, fmt.Errorf("%w: %w", upkiErrNoData, err)
 	}
 	return f, err
 }
 
-// index is the in-memory index of revocation filter coverage built from an
+// upkiIndex is the in-memory index of revocation filter coverage built from an
 // upki revocation index.bin.
 //
 // Its purpose is to avoid needing to read each of the cached clubcard
@@ -74,28 +74,28 @@ func OpenIndex(path string) (*os.File, error) {
 //
 // Constructing an index reads the fixed header, the filename table, and
 // the log-id directory eagerly. Per-log entry sections are read on demand
-// via [io.ReaderAt.ReadAt] during [index.lookup].
+// via [io.ReaderAt.ReadAt] during [upkiIndex.lookup].
 //
-// index is safe for concurrent [index.lookup] calls: after construction
+// upkiIndex is safe for concurrent [upkiIndex.lookup] calls: after construction
 // only the [io.ReaderAt] is used, and [io.ReaderAt.ReadAt] does not share
 // state with itself.
-type index struct {
+type upkiIndex struct {
 	filenames []string
-	logDir    []byte // packed: numLogs * logDirEntrySize
+	logDir    []byte // packed: numLogs * upkiLogDirEntrySize
 	numLogs   int
 	r         *os.File
 }
 
-// newIndex eagerly reads the header and lookup tables from f. Entry sections
-// are read on demand during [index.lookup].
-func newIndex(f *os.File) (*index, error) {
+// upkiNewIndex eagerly reads the header and lookup tables from f. Entry sections
+// are read on demand during [upkiIndex.lookup].
+func upkiNewIndex(f *os.File) (*upkiIndex, error) {
 	// header is: magic[8] | num_filenames(u16 BE) | num_log_ids(u32 BE).
-	var header [headerSize]byte
-	if _, err := readFullAt(f, header[:], 0); err != nil {
-		return nil, fmt.Errorf("%w: read header: %w", errInvalidIndex, err)
+	var header [upkiHeaderSize]byte
+	if _, err := upkiReadFullAt(f, header[:], 0); err != nil {
+		return nil, fmt.Errorf("%w: read header: %w", upkiErrInvalidIndex, err)
 	}
-	if !bytes.Equal(header[:8], []byte(indexMagic)) {
-		return nil, fmt.Errorf("%w: bad magic", errInvalidIndex)
+	if !bytes.Equal(header[:8], []byte(upkiIndexMagic)) {
+		return nil, fmt.Errorf("%w: bad magic", upkiErrInvalidIndex)
 	}
 	numFilenames := int(binary.BigEndian.Uint16(header[8:10]))
 	numLogIDs := binary.BigEndian.Uint32(header[10:14])
@@ -103,48 +103,48 @@ func newIndex(f *os.File) (*index, error) {
 	// The filename table and log directory are contiguous and their sizes are
 	// fully determined by the header. Compute their size before converting
 	// num_log_ids to int so a large value cannot wrap on 32-bit platforms.
-	filenamesLen := numFilenames * filenameSize
-	tablesLen := int64(filenamesLen) + int64(numLogIDs)*logDirEntrySize
+	filenamesLen := numFilenames * upkiFilenameSize
+	tablesLen := int64(filenamesLen) + int64(numLogIDs)*upkiLogDirEntrySize
 	info, err := f.Stat()
 	if err != nil {
-		return nil, fmt.Errorf("%w: stat index: %w", errInvalidIndex, err)
+		return nil, fmt.Errorf("%w: stat index: %w", upkiErrInvalidIndex, err)
 	}
-	if int64(headerSize)+tablesLen > info.Size() || tablesLen > int64(^uint(0)>>1) {
-		return nil, fmt.Errorf("%w: read tables: %w", errInvalidIndex, io.ErrUnexpectedEOF)
+	if int64(upkiHeaderSize)+tablesLen > info.Size() || tablesLen > int64(^uint(0)>>1) {
+		return nil, fmt.Errorf("%w: read tables: %w", upkiErrInvalidIndex, io.ErrUnexpectedEOF)
 	}
 	numLogs := int(numLogIDs)
 	tables := make([]byte, int(tablesLen))
-	if _, err := readFullAt(f, tables, headerSize); err != nil {
-		return nil, fmt.Errorf("%w: read tables: %w", errInvalidIndex, err)
+	if _, err := upkiReadFullAt(f, tables, upkiHeaderSize); err != nil {
+		return nil, fmt.Errorf("%w: read tables: %w", upkiErrInvalidIndex, err)
 	}
 	filenamesBuf := tables[:filenamesLen]
 	logDir := tables[filenamesLen:]
 
 	filenames := make([]string, numFilenames)
 	for i := range numFilenames {
-		slot := filenamesBuf[i*filenameSize : (i+1)*filenameSize]
+		slot := filenamesBuf[i*upkiFilenameSize : (i+1)*upkiFilenameSize]
 		end := bytes.IndexByte(slot, 0)
 		if end < 0 {
-			end = filenameSize
+			end = upkiFilenameSize
 		}
 
 		name := string(slot[:end])
-		if err := validateFilterFilename(name); err != nil {
-			return nil, fmt.Errorf("%w: filename table entry %d: %w", errInvalidIndex, i, err)
+		if err := upkiValidateFilterFilename(name); err != nil {
+			return nil, fmt.Errorf("%w: filename table entry %d: %w", upkiErrInvalidIndex, i, err)
 		}
 
 		filenames[i] = name
 	}
 
-	if err := validateLogDirOrder(logDir, numLogs); err != nil {
+	if err := upkiValidateLogDirOrder(logDir, numLogs); err != nil {
 		return nil, err
 	}
-	tablesEnd := int64(headerSize) + tablesLen
-	if err := validateEntrySections(logDir, numLogs, tablesEnd, info.Size()); err != nil {
+	tablesEnd := int64(upkiHeaderSize) + tablesLen
+	if err := upkiValidateEntrySections(logDir, numLogs, tablesEnd, info.Size()); err != nil {
 		return nil, err
 	}
 
-	return &index{
+	return &upkiIndex{
 		filenames: filenames,
 		logDir:    logDir,
 		numLogs:   numLogs,
@@ -152,7 +152,7 @@ func newIndex(f *os.File) (*index, error) {
 	}, nil
 }
 
-// validateFilterFilename enforces the spec's filter filename restrictions:
+// upkiValidateFilterFilename enforces the spec's filter filename restrictions:
 // 1 to 32 bytes, only ASCII `A`-`Z`, `a`-`z`, `0`-`9`, `-`, `.`, and `_`,
 // and never the names "." or "..".
 //
@@ -161,7 +161,7 @@ func newIndex(f *os.File) (*index, error) {
 // separators, "..", NUL is already excluded by slot parsing) before any
 // name reaches a filesystem operation. An index containing a violating
 // name is malformed.
-func validateFilterFilename(name string) error {
+func upkiValidateFilterFilename(name string) error {
 	if len(name) == 0 {
 		return errors.New("empty filename")
 	}
@@ -180,7 +180,7 @@ func validateFilterFilename(name string) error {
 	return nil
 }
 
-// validateLogDirOrder checks that the log directory is strictly ascending by
+// upkiValidateLogDirOrder checks that the log directory is strictly ascending by
 // log_id.
 //
 // The spec requires entries to be sorted lexicographically with no duplicate
@@ -189,40 +189,40 @@ func validateFilterFilename(name string) error {
 // findLog's binary search depends on this order, so an unsorted directory would
 // otherwise miss present logs (yielding a wrong not-covered result), while a
 // duplicate would make lookups nondeterministic.
-func validateLogDirOrder(logDir []byte, numLogs int) error {
+func upkiValidateLogDirOrder(logDir []byte, numLogs int) error {
 	for i := 1; i < numLogs; i++ {
-		prev := logDir[(i-1)*logDirEntrySize : (i-1)*logDirEntrySize+32]
-		cur := logDir[i*logDirEntrySize : i*logDirEntrySize+32]
+		prev := logDir[(i-1)*upkiLogDirEntrySize : (i-1)*upkiLogDirEntrySize+32]
+		cur := logDir[i*upkiLogDirEntrySize : i*upkiLogDirEntrySize+32]
 		if bytes.Compare(prev, cur) >= 0 {
 			return fmt.Errorf("%w: log directory not strictly sorted by log id at index %d",
-				errInvalidIndex, i)
+				upkiErrInvalidIndex, i)
 		}
 	}
 
 	return nil
 }
 
-// validateEntrySections checks every log directory entry's on-demand entry
+// upkiValidateEntrySections checks every log directory entry's on-demand entry
 // section against the spec's bounds: it MUST lie entirely within the file,
 // MUST NOT overlap the header, filename table, or log directory, and SHOULD
 // NOT overlap another log's entry section.
-func validateEntrySections(logDir []byte, numLogs int, tablesEnd, fileSize int64) error {
+func upkiValidateEntrySections(logDir []byte, numLogs int, tablesEnd, fileSize int64) error {
 	type span struct{ start, end int64 }
 
 	spans := make([]span, 0, numLogs)
 	for i := range numLogs {
-		off := i * logDirEntrySize
+		off := i * upkiLogDirEntrySize
 		entryOffset := int64(binary.BigEndian.Uint64(logDir[off+32 : off+40]))
 		count := int64(binary.BigEndian.Uint16(logDir[off+40 : off+42]))
-		sectionLen := count * entrySize
+		sectionLen := count * upkiEntrySize
 
 		if entryOffset < tablesEnd {
 			return fmt.Errorf("%w: entry section offset %d overlaps header/tables (end %d)",
-				errInvalidIndex, entryOffset, tablesEnd)
+				upkiErrInvalidIndex, entryOffset, tablesEnd)
 		}
 		if entryOffset > fileSize || sectionLen > fileSize-entryOffset {
 			return fmt.Errorf("%w: entry section at offset %d with length %d exceeds file size %d",
-				errInvalidIndex, entryOffset, sectionLen, fileSize)
+				upkiErrInvalidIndex, entryOffset, sectionLen, fileSize)
 		}
 
 		if sectionLen > 0 {
@@ -237,7 +237,7 @@ func validateEntrySections(logDir []byte, numLogs int, tablesEnd, fileSize int64
 	for i := 1; i < len(spans); i++ {
 		if spans[i].start < spans[i-1].end {
 			return fmt.Errorf("%w: entry sections [%d, %d) and [%d, %d) overlap",
-				errInvalidIndex, spans[i-1].start, spans[i-1].end, spans[i].start, spans[i].end)
+				upkiErrInvalidIndex, spans[i-1].start, spans[i-1].end, spans[i].start, spans[i].end)
 		}
 	}
 
@@ -258,7 +258,7 @@ func validateEntrySections(logDir []byte, numLogs int, tablesEnd, fileSize int64
 // The result is empty (with a nil error) when no entry covers the
 // (log id, timestamp). In this case the log is not indexed, or it is
 // indexed but the timestamp falls outside every recorded interval.
-func (idx *index) lookup(id logID, ts timestamp) ([]string, error) {
+func (idx *upkiIndex) lookup(id upkiLogID, ts upkiTimestamp) ([]string, error) {
 	dirOffset, ok := idx.findLog(id)
 	if !ok {
 		return nil, nil
@@ -268,18 +268,18 @@ func (idx *index) lookup(id logID, ts timestamp) ([]string, error) {
 	entryOffset := binary.BigEndian.Uint64(idx.logDir[dirOffset+32 : dirOffset+40])
 	count := binary.BigEndian.Uint16(idx.logDir[dirOffset+40 : dirOffset+42])
 
-	buf := make([]byte, int(count)*entrySize)
-	if _, err := readFullAt(idx.r, buf, int64(entryOffset)); err != nil {
-		return nil, fmt.Errorf("%w: read entries: %w", errInvalidIndex, err)
+	buf := make([]byte, int(count)*upkiEntrySize)
+	if _, err := upkiReadFullAt(idx.r, buf, int64(entryOffset)); err != nil {
+		return nil, fmt.Errorf("%w: read entries: %w", upkiErrInvalidIndex, err)
 	}
 
 	var filenames []string
 	for i := range int(count) {
 		// entry is: filter_idx(u16) | min_ts(u64) | max_ts(u64).
-		off := i * entrySize
+		off := i * upkiEntrySize
 		filterIdx := int(binary.BigEndian.Uint16(buf[off : off+2]))
 		if filterIdx >= len(idx.filenames) {
-			return nil, fmt.Errorf("%w: entry filter index %d out of range", errInvalidIndex, filterIdx)
+			return nil, fmt.Errorf("%w: entry filter index %d out of range", upkiErrInvalidIndex, filterIdx)
 		}
 		minTS := binary.BigEndian.Uint64(buf[off+2 : off+10])
 		maxTS := binary.BigEndian.Uint64(buf[off+10 : off+18])
@@ -300,12 +300,12 @@ func (idx *index) lookup(id logID, ts timestamp) ([]string, error) {
 // Hand-rolled rather than sort.Search / slices.BinarySearchFunc because
 // the directory is a packed byte buffer with no element type, and we don't
 // want to transform to a slice.
-func (idx *index) findLog(id logID) (int, bool) {
+func (idx *upkiIndex) findLog(id upkiLogID) (int, bool) {
 	lo, hi := 0, idx.numLogs
 	target := id[:]
 	for lo < hi {
 		mid := int(uint(lo+hi) >> 1)
-		off := mid * logDirEntrySize
+		off := mid * upkiLogDirEntrySize
 		cmp := bytes.Compare(idx.logDir[off:off+32], target)
 		switch {
 		case cmp < 0:
@@ -320,7 +320,7 @@ func (idx *index) findLog(id logID) (int, bool) {
 	return 0, false
 }
 
-func readFullAt(r io.ReaderAt, buf []byte, off int64) (int, error) {
+func upkiReadFullAt(r io.ReaderAt, buf []byte, off int64) (int, error) {
 	n, err := r.ReadAt(buf, off)
 	if err == io.EOF && n == len(buf) {
 		return n, nil

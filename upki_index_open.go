@@ -4,14 +4,14 @@
 
 //go:build !windows
 
-package upki
+package tls
 
 import "os"
 
-func openCacheFile(path string) (*os.File, error) {
+func upkiOpenCacheFile(path string) (*os.File, error) {
 	return os.Open(path)
 }
 
-func readFilterFile(path string) ([]byte, error) {
+func upkiReadFilterFile(path string) ([]byte, error) {
 	return os.ReadFile(path)
 }

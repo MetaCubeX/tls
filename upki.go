@@ -5,7 +5,6 @@
 package tls
 
 import (
-	"crypto/internal/upki"
 	"crypto/x509"
 	"errors"
 	"fmt"
@@ -130,9 +129,9 @@ func (c *Config) checkUPKIRevocation(chains [][]*x509.Certificate) error {
 		return nil
 	}
 
-	// During discovery, leave malformed SCTs for upki.Check to report if
+	// During discovery, leave malformed SCTs for upkiCheck to report if
 	// we find an index. MissingSCTs applies before any cache access.
-	scts, err := upki.ExtractSCTs(chains[0][0])
+	scts, err := upkiExtractSCTs(chains[0][0])
 	if err != nil && cfg.Directory != "" {
 		return fmt.Errorf("UPKI revocation check failed: extracting SCTs: %w", err)
 	}
@@ -150,15 +149,15 @@ func (c *Config) checkUPKIRevocation(chains [][]*x509.Certificate) error {
 	}
 	dir, index, err := openUPKICacheIndex(directories)
 	if err != nil {
-		if errors.Is(err, upki.ErrNoData) && !missingDataRejects {
+		if errors.Is(err, upkiErrNoData) && !missingDataRejects {
 			return nil
 		}
 		return err
 	}
 
-	result, err := upki.Check(dir, index, chains)
+	result, err := upkiCheck(dir, index, chains)
 	if err != nil {
-		if errors.Is(err, upki.ErrNoData) && cfg.MissingData == UPKIRevocationPolicyAllow {
+		if errors.Is(err, upkiErrNoData) && cfg.MissingData == UPKIRevocationPolicyAllow {
 			return nil
 		}
 
@@ -166,11 +165,11 @@ func (c *Config) checkUPKIRevocation(chains [][]*x509.Certificate) error {
 	}
 
 	switch result {
-	case upki.Revoked:
+	case upkiRevoked:
 		return ErrUPKIRevoked
-	case upki.NotRevoked:
+	case upkiNotRevoked:
 		return nil
-	case upki.NotCovered:
+	case upkiNotCovered:
 		if notCoveredRejects {
 			return errors.New("certificate is not covered by UPKI revocation data")
 		}
@@ -195,17 +194,17 @@ func upkiPolicyReject(policy UPKIRevocationPolicy, defaultReject bool) (bool, er
 }
 
 func openUPKICacheIndex(directories []string) (string, *os.File, error) {
-	unavailable := upki.ErrNoData
+	unavailable := upkiErrNoData
 	for _, dir := range directories {
-		index, err := upki.OpenIndex(filepath.Join(dir, upki.IndexFilename))
+		index, err := upkiOpenIndex(filepath.Join(dir, upkiIndexFilename))
 		if err == nil {
 			return dir, index, nil
 		}
-		if !errors.Is(err, upki.ErrNoData) {
+		if !errors.Is(err, upkiErrNoData) {
 			return "", nil, fmt.Errorf("opening UPKI revocation index: %w", err)
 		}
 		// Prefer an inaccessible path over a missing one in the diagnostic.
-		if unavailable == upki.ErrNoData || errors.Is(unavailable, os.ErrNotExist) {
+		if unavailable == upkiErrNoData || errors.Is(unavailable, os.ErrNotExist) {
 			unavailable = err
 		}
 	}

@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
-package upki
+package tls
 
 import (
 	"internal/syscall/windows"
@@ -12,8 +12,8 @@ import (
 	"syscall"
 )
 
-func readFilterFile(path string) ([]byte, error) {
-	f, err := openCacheFile(path)
+func upkiReadFilterFile(path string) ([]byte, error) {
+	f, err := upkiOpenCacheFile(path)
 	if err != nil {
 		return nil, err
 	}
@@ -23,7 +23,7 @@ func readFilterFile(path string) ([]byte, error) {
 
 // windows.Openat shares delete access so a cache producer can replace the
 // index or remove an obsolete filter while a check is reading it.
-func openCacheFile(path string) (*os.File, error) {
+func upkiOpenCacheFile(path string) (*os.File, error) {
 	parent, err := os.OpenFile(filepath.Dir(path), os.O_RDONLY|windows.O_DIRECTORY, 0)
 	if err != nil {
 		return nil, err

@@ -7,7 +7,6 @@ package tls
 import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
-	"crypto/internal/upki"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
@@ -124,7 +123,7 @@ func TestCheckUPKIRevocation(t *testing.T) {
 			name:      "missing data default",
 			config:    &Config{UPKIRevocation: UPKIRevocationConfig{Directory: missingCache}},
 			chains:    chain.verifiedChains(),
-			wantError: upki.ErrNoData,
+			wantError: upkiErrNoData,
 		},
 		{
 			name: "missing data allow",
@@ -135,14 +134,14 @@ func TestCheckUPKIRevocation(t *testing.T) {
 		},
 		{
 			name:      "cache path is a file",
-			config:    &Config{UPKIRevocation: UPKIRevocationConfig{Directory: filepath.Join(goodCache, upki.IndexFilename)}},
+			config:    &Config{UPKIRevocation: UPKIRevocationConfig{Directory: filepath.Join(goodCache, upkiIndexFilename)}},
 			chains:    chain.verifiedChains(),
-			wantError: upki.ErrNoData,
+			wantError: upkiErrNoData,
 		},
 		{
 			name: "cache path is a file allow",
 			config: &Config{UPKIRevocation: UPKIRevocationConfig{
-				Directory: filepath.Join(goodCache, upki.IndexFilename), MissingData: UPKIRevocationPolicyAllow,
+				Directory: filepath.Join(goodCache, upkiIndexFilename), MissingData: UPKIRevocationPolicyAllow,
 			}},
 			chains: chain.verifiedChains(),
 		},
@@ -282,11 +281,11 @@ func TestOpenUPKICacheIndex(t *testing.T) {
 
 	missing := filepath.Join(t.TempDir(), "missing")
 	present := t.TempDir()
-	if err := os.WriteFile(filepath.Join(present, upki.IndexFilename), []byte("index"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(present, upkiIndexFilename), []byte("index"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	notDir := filepath.Join(present, upki.IndexFilename)
+	notDir := filepath.Join(present, upkiIndexFilename)
 	dir, index, err := openUPKICacheIndex([]string{missing, notDir, present})
 	if err != nil {
 		t.Fatal(err)
@@ -297,13 +296,13 @@ func TestOpenUPKICacheIndex(t *testing.T) {
 	index.Close()
 
 	dir, index, err = openUPKICacheIndex([]string{missing})
-	if !errors.Is(err, upki.ErrNoData) || !errors.Is(err, os.ErrNotExist) || index != nil || dir != "" {
+	if !errors.Is(err, upkiErrNoData) || !errors.Is(err, os.ErrNotExist) || index != nil || dir != "" {
 		t.Fatalf("openUPKICacheIndex(missing) = %q, %v, %v", dir, index, err)
 	}
 
 	t.Run("permission denied", func(t *testing.T) {
 		blocked := t.TempDir()
-		path := filepath.Join(blocked, upki.IndexFilename)
+		path := filepath.Join(blocked, upkiIndexFilename)
 		if err := os.WriteFile(path, nil, 0); err != nil {
 			t.Fatal(err)
 		}
@@ -311,7 +310,7 @@ func TestOpenUPKICacheIndex(t *testing.T) {
 			t.Skip("process can read a mode-000 file")
 		}
 		_, _, err := openUPKICacheIndex([]string{blocked, missing})
-		if !errors.Is(err, upki.ErrNoData) || !errors.Is(err, os.ErrPermission) {
+		if !errors.Is(err, upkiErrNoData) || !errors.Is(err, os.ErrPermission) {
 			t.Fatalf("openUPKICacheIndex(blocked) = %v, want ErrNoData wrapping permission error", err)
 		}
 		dir, index, err := openUPKICacheIndex([]string{blocked, present})
@@ -426,7 +425,7 @@ func TestUPKIRevocationDefaultDiscovery(t *testing.T) {
 		t.Fatalf("malformed SCT without a cache: client=%v, server=%v", clientErr, serverErr)
 	}
 	clientConfig.UPKIRevocation = UPKIRevocationConfig{MissingData: UPKIRevocationPolicyReject}
-	if err := clientConfig.checkUPKIRevocation(chain.verifiedChains()); !errors.Is(err, upki.ErrNoData) {
+	if err := clientConfig.checkUPKIRevocation(chain.verifiedChains()); !errors.Is(err, upkiErrNoData) {
 		t.Fatalf("required cache = %v, want ErrNoData", err)
 	}
 }
@@ -806,7 +805,7 @@ func writeTLSUPKITestCacheFiles(t *testing.T, index []byte, filters map[string][
 // writeTLSUPKITestCacheFilesIn writes a cache layout into an existing dir.
 func writeTLSUPKITestCacheFilesIn(t *testing.T, dir string, index []byte, filters map[string][]byte) {
 	t.Helper()
-	if err := os.WriteFile(filepath.Join(dir, upki.IndexFilename), index, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, upkiIndexFilename), index, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	for name, data := range filters {
@@ -824,10 +823,6 @@ type tlsUPKITestBlock struct {
 // tlsUPKIFilter encodes the narrow rank-zero Clubcard form needed by these
 // tests. It follows C2SP upki-revocation v1.0.0:
 // https://c2sp.org/upki-revocation@v1.0.0#revocation-filter-files.
-//
-// The TLS tests cannot reuse crypto/internal/upki's _test.go encoder without
-// turning test-only code into a shipped package, so this copy intentionally
-// supports only one coverage interval and rank-zero blocks.
 func tlsUPKIFilter(logID [32]byte, blocks []tlsUPKITestBlock) []byte {
 	var builder cryptobyte.Builder
 	builder.AddUint8(4)

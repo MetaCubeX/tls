@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
-package upki
+package tls
 
 import (
 	"bytes"
@@ -25,40 +25,40 @@ import (
 )
 
 const (
-	checkTestLeafSerial         int64     = 42
-	checkTestIssuerSerial       int64     = 100
-	checkTestOtherIssuerSerial  int64     = 101
-	checkTestSCTTime            timestamp = 1000
-	checkTestCoverageLow        timestamp = 0
-	checkTestCoverageHigh       timestamp = 2000
-	checkTestNarrowCoverageLow  timestamp = 500
-	checkTestNarrowCoverageHigh timestamp = 1500
+	upkiCheckTestLeafSerial         int64         = 42
+	upkiCheckTestIssuerSerial       int64         = 100
+	upkiCheckTestOtherIssuerSerial  int64         = 101
+	upkiCheckTestSCTTime            upkiTimestamp = 1000
+	upkiCheckTestCoverageLow        upkiTimestamp = 0
+	upkiCheckTestCoverageHigh       upkiTimestamp = 2000
+	upkiCheckTestNarrowCoverageLow  upkiTimestamp = 500
+	upkiCheckTestNarrowCoverageHigh upkiTimestamp = 1500
 )
 
-// TestCheck exercises the complete lookup path from certificate inputs through
+// TestUPKICheck exercises the complete lookup path from certificate inputs through
 // index selection, filter parsing, and the final aggregate result.
-func TestCheck(t *testing.T) {
+func TestUPKICheck(t *testing.T) {
 	t.Parallel()
 
-	coveredLog := filledLogID(0x11)
-	issuer := newTestCertificate(t, big.NewInt(checkTestIssuerSerial))
-	otherIssuer := newTestCertificate(t, big.NewInt(checkTestOtherIssuerSerial))
+	coveredLog := upkiFilledLogID(0x11)
+	issuer := upkiNewTestCertificate(t, big.NewInt(upkiCheckTestIssuerSerial))
+	otherIssuer := upkiNewTestCertificate(t, big.NewInt(upkiCheckTestOtherIssuerSerial))
 	issuerHash := sha256.Sum256(issuer.RawSubjectPublicKeyInfo)
 	otherHash := sha256.Sum256(otherIssuer.RawSubjectPublicKeyInfo)
-	coverage := []testCoverage{{
-		logID: coveredLog, low: checkTestNarrowCoverageLow, high: checkTestNarrowCoverageHigh,
+	coverage := []upkiTestCoverage{{
+		logID: coveredLog, low: upkiCheckTestNarrowCoverageLow, high: upkiCheckTestNarrowCoverageHigh,
 	}}
-	index := encodeTestIndex([]testIndexFilter{{
+	index := upkiEncodeTestIndex([]upkiTestIndexFilter{{
 		filename: "test.filter",
-		coverage: []testIndexCoverage{{
-			logID: coveredLog, low: checkTestNarrowCoverageLow, high: checkTestNarrowCoverageHigh,
+		coverage: []upkiTestIndexCoverage{{
+			logID: coveredLog, low: upkiCheckTestNarrowCoverageLow, high: upkiCheckTestNarrowCoverageHigh,
 		}},
 	}})
-	sct := testSCTExtension(t, serializedSCT(SCT{logID: coveredLog, timestamp: checkTestSCTTime}))
-	uncoveredSCT := testSCTExtension(t, serializedSCT(SCT{logID: filledLogID(0x77), timestamp: checkTestSCTTime}))
-	malformedSCT := pkix.Extension{Id: embeddedSCTOID, Value: []byte{0x04, 0x05, 0}}
+	sct := upkiTestSCTExtension(t, upkiSerializedSCT(upkiSCT{logID: coveredLog, timestamp: upkiCheckTestSCTTime}))
+	uncoveredSCT := upkiTestSCTExtension(t, upkiSerializedSCT(upkiSCT{logID: upkiFilledLogID(0x77), timestamp: upkiCheckTestSCTTime}))
+	malformedSCT := pkix.Extension{Id: upkiEmbeddedSCTOID, Value: []byte{0x04, 0x05, 0}}
 
-	// Each case ends Check at a different point: a conclusive answer from a
+	// Each case ends upkiCheck at a different point: a conclusive answer from a
 	// filter (revoked or not revoked), an inconclusive result before any
 	// filter is consulted (no covering filter, the issuer not enrolled, or no
 	// SCTs at all), or an error from a malformed SCT extension.
@@ -68,55 +68,55 @@ func TestCheck(t *testing.T) {
 		issuer  *x509.Certificate
 		index   []byte
 		filter  []byte
-		want    Result
+		want    upkiResult
 		wantErr bool
 	}{
 		{
 			name:   "revoked",
-			leaf:   newTestCertificateWithExtension(t, big.NewInt(checkTestLeafSerial), &sct),
+			leaf:   upkiNewTestCertificateWithExtension(t, big.NewInt(upkiCheckTestLeafSerial), &sct),
 			issuer: issuer,
 			index:  index,
-			filter: encodeTestFilter(coverage, []testBlock{{issuer: issuerHash, inverted: 1}}, 0),
-			want:   Revoked,
+			filter: upkiEncodeTestFilter(coverage, []upkiTestBlock{{issuer: issuerHash, inverted: 1}}, 0),
+			want:   upkiRevoked,
 		},
 		{
 			name:   "not revoked",
-			leaf:   newTestCertificateWithExtension(t, big.NewInt(checkTestLeafSerial), &sct),
+			leaf:   upkiNewTestCertificateWithExtension(t, big.NewInt(upkiCheckTestLeafSerial), &sct),
 			issuer: issuer,
 			index:  index,
-			filter: encodeTestFilter(coverage, []testBlock{{issuer: issuerHash}}, 0),
-			want:   NotRevoked,
+			filter: upkiEncodeTestFilter(coverage, []upkiTestBlock{{issuer: issuerHash}}, 0),
+			want:   upkiNotRevoked,
 		},
 		{
 			name:   "SCT not covered",
-			leaf:   newTestCertificateWithExtension(t, big.NewInt(checkTestLeafSerial), &uncoveredSCT),
+			leaf:   upkiNewTestCertificateWithExtension(t, big.NewInt(upkiCheckTestLeafSerial), &uncoveredSCT),
 			issuer: issuer,
 			index:  index,
-			filter: encodeTestFilter(coverage, []testBlock{{issuer: issuerHash, inverted: 1}}, 0),
-			want:   NotCovered,
+			filter: upkiEncodeTestFilter(coverage, []upkiTestBlock{{issuer: issuerHash, inverted: 1}}, 0),
+			want:   upkiNotCovered,
 		},
 		{
 			name:   "issuer not enrolled",
-			leaf:   newTestCertificateWithExtension(t, big.NewInt(checkTestLeafSerial), &sct),
+			leaf:   upkiNewTestCertificateWithExtension(t, big.NewInt(upkiCheckTestLeafSerial), &sct),
 			issuer: issuer,
 			index:  index,
-			filter: encodeTestFilter(coverage, []testBlock{{issuer: otherHash, inverted: 1}}, 0),
-			want:   NotCovered,
+			filter: upkiEncodeTestFilter(coverage, []upkiTestBlock{{issuer: otherHash, inverted: 1}}, 0),
+			want:   upkiNotCovered,
 		},
 		{
 			name:   "no SCTs",
-			leaf:   newTestCertificate(t, big.NewInt(checkTestLeafSerial)),
+			leaf:   upkiNewTestCertificate(t, big.NewInt(upkiCheckTestLeafSerial)),
 			issuer: issuer,
 			index:  []byte("not read"),
-			want:   NotCovered,
+			want:   upkiNotCovered,
 		},
 		{
 			name:    "malformed SCTs",
-			leaf:    newTestCertificateWithExtension(t, big.NewInt(checkTestLeafSerial), &malformedSCT),
+			leaf:    upkiNewTestCertificateWithExtension(t, big.NewInt(upkiCheckTestLeafSerial), &malformedSCT),
 			issuer:  issuer,
 			index:   index,
-			filter:  encodeTestFilter(coverage, []testBlock{{issuer: issuerHash}}, 0),
-			want:    NotCovered,
+			filter:  upkiEncodeTestFilter(coverage, []upkiTestBlock{{issuer: issuerHash}}, 0),
+			want:    upkiNotCovered,
 			wantErr: true,
 		},
 	}
@@ -127,8 +127,8 @@ func TestCheck(t *testing.T) {
 			if test.filter != nil {
 				filters["test.filter"] = test.filter
 			}
-			dir, indexFile := writeTestCache(t, test.index, filters)
-			got, err := Check(dir, indexFile, [][]*x509.Certificate{{test.leaf, test.issuer}})
+			dir, indexFile := upkiWriteTestCache(t, test.index, filters)
+			got, err := upkiCheck(dir, indexFile, [][]*x509.Certificate{{test.leaf, test.issuer}})
 			if (err != nil) != test.wantErr {
 				t.Fatalf("Check error = %v, wantErr %v", err, test.wantErr)
 			}
@@ -139,86 +139,86 @@ func TestCheck(t *testing.T) {
 	}
 }
 
-// TestCheckAggregatesFilters verifies that inconclusive and good answers do
+// TestUPKICheckAggregatesFilters verifies that inconclusive and good answers do
 // not hide a later revocation, while a revocation stops further file reads.
-func TestCheckAggregatesFilters(t *testing.T) {
+func TestUPKICheckAggregatesFilters(t *testing.T) {
 	t.Parallel()
 
-	logA, logB := filledLogID(0x11), filledLogID(0x22)
-	issuer := newTestCertificate(t, big.NewInt(checkTestIssuerSerial))
-	otherIssuer := newTestCertificate(t, big.NewInt(checkTestOtherIssuerSerial))
+	logA, logB := upkiFilledLogID(0x11), upkiFilledLogID(0x22)
+	issuer := upkiNewTestCertificate(t, big.NewInt(upkiCheckTestIssuerSerial))
+	otherIssuer := upkiNewTestCertificate(t, big.NewInt(upkiCheckTestOtherIssuerSerial))
 	issuerHash := sha256.Sum256(issuer.RawSubjectPublicKeyInfo)
 	otherHash := sha256.Sum256(otherIssuer.RawSubjectPublicKeyInfo)
-	coverageA := testCoverage{logID: logA, low: checkTestCoverageLow, high: checkTestCoverageHigh}
-	coverageB := testCoverage{logID: logB, low: checkTestCoverageLow, high: checkTestCoverageHigh}
-	indexCoverageA := testIndexCoverage{logID: logA, low: checkTestCoverageLow, high: checkTestCoverageHigh}
-	indexCoverageB := testIndexCoverage{logID: logB, low: checkTestCoverageLow, high: checkTestCoverageHigh}
-	scts := testSCTExtension(t,
-		serializedSCT(SCT{logID: logA, timestamp: checkTestSCTTime}),
-		serializedSCT(SCT{logID: logB, timestamp: checkTestSCTTime}))
-	leaf := newTestCertificateWithExtension(t, big.NewInt(checkTestLeafSerial), &scts)
+	coverageA := upkiTestCoverage{logID: logA, low: upkiCheckTestCoverageLow, high: upkiCheckTestCoverageHigh}
+	coverageB := upkiTestCoverage{logID: logB, low: upkiCheckTestCoverageLow, high: upkiCheckTestCoverageHigh}
+	indexCoverageA := upkiTestIndexCoverage{logID: logA, low: upkiCheckTestCoverageLow, high: upkiCheckTestCoverageHigh}
+	indexCoverageB := upkiTestIndexCoverage{logID: logB, low: upkiCheckTestCoverageLow, high: upkiCheckTestCoverageHigh}
+	scts := upkiTestSCTExtension(t,
+		upkiSerializedSCT(upkiSCT{logID: logA, timestamp: upkiCheckTestSCTTime}),
+		upkiSerializedSCT(upkiSCT{logID: logB, timestamp: upkiCheckTestSCTTime}))
+	leaf := upkiNewTestCertificateWithExtension(t, big.NewInt(upkiCheckTestLeafSerial), &scts)
 
-	filter := func(coverage testCoverage, issuer issuerSPKIHash, inverted uint8) []byte {
+	filter := func(coverage upkiTestCoverage, issuer upkiIssuerSPKIHash, inverted uint8) []byte {
 
-		return encodeTestFilter([]testCoverage{coverage}, []testBlock{{issuer: issuer, inverted: inverted}}, 0)
+		return upkiEncodeTestFilter([]upkiTestCoverage{coverage}, []upkiTestBlock{{issuer: issuer, inverted: inverted}}, 0)
 	}
 	tests := []struct {
 		name    string
-		index   []testIndexFilter
+		index   []upkiTestIndexFilter
 		filters map[string][]byte
-		want    Result
+		want    upkiResult
 	}{
 		{
 			name: "continues past not enrolled",
-			index: []testIndexFilter{
-				{filename: "first.filter", coverage: []testIndexCoverage{indexCoverageA}},
-				{filename: "second.filter", coverage: []testIndexCoverage{indexCoverageB}},
+			index: []upkiTestIndexFilter{
+				{filename: "first.filter", coverage: []upkiTestIndexCoverage{indexCoverageA}},
+				{filename: "second.filter", coverage: []upkiTestIndexCoverage{indexCoverageB}},
 			},
 			filters: map[string][]byte{
 				"first.filter":  filter(coverageA, otherHash, 1),
 				"second.filter": filter(coverageB, issuerHash, 1),
 			},
-			want: Revoked,
+			want: upkiRevoked,
 		},
 		{
 			name: "revocation wins after good result",
-			index: []testIndexFilter{
-				{filename: "first.filter", coverage: []testIndexCoverage{indexCoverageA}},
-				{filename: "second.filter", coverage: []testIndexCoverage{indexCoverageB}},
+			index: []upkiTestIndexFilter{
+				{filename: "first.filter", coverage: []upkiTestIndexCoverage{indexCoverageA}},
+				{filename: "second.filter", coverage: []upkiTestIndexCoverage{indexCoverageB}},
 			},
 			filters: map[string][]byte{
 				"first.filter":  filter(coverageA, issuerHash, 0),
 				"second.filter": filter(coverageB, issuerHash, 1),
 			},
-			want: Revoked,
+			want: upkiRevoked,
 		},
 		{
 			name: "revocation short circuits",
-			index: []testIndexFilter{
-				{filename: "first.filter", coverage: []testIndexCoverage{indexCoverageA}},
-				{filename: "missing.filter", coverage: []testIndexCoverage{indexCoverageB}},
+			index: []upkiTestIndexFilter{
+				{filename: "first.filter", coverage: []upkiTestIndexCoverage{indexCoverageA}},
+				{filename: "missing.filter", coverage: []upkiTestIndexCoverage{indexCoverageB}},
 			},
 			filters: map[string][]byte{"first.filter": filter(coverageA, issuerHash, 1)},
-			want:    Revoked,
+			want:    upkiRevoked,
 		},
 		{
 			name: "all filters not enrolled",
-			index: []testIndexFilter{
-				{filename: "first.filter", coverage: []testIndexCoverage{indexCoverageA}},
-				{filename: "second.filter", coverage: []testIndexCoverage{indexCoverageB}},
+			index: []upkiTestIndexFilter{
+				{filename: "first.filter", coverage: []upkiTestIndexCoverage{indexCoverageA}},
+				{filename: "second.filter", coverage: []upkiTestIndexCoverage{indexCoverageB}},
 			},
 			filters: map[string][]byte{
 				"first.filter":  filter(coverageA, otherHash, 1),
 				"second.filter": filter(coverageB, otherHash, 1),
 			},
-			want: NotCovered,
+			want: upkiNotCovered,
 		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			dir, indexFile := writeTestCache(t, encodeTestIndex(test.index), test.filters)
-			got, err := Check(dir, indexFile, [][]*x509.Certificate{{leaf, issuer}})
+			dir, indexFile := upkiWriteTestCache(t, upkiEncodeTestIndex(test.index), test.filters)
+			got, err := upkiCheck(dir, indexFile, [][]*x509.Certificate{{leaf, issuer}})
 			if err != nil {
 				t.Fatalf("Check: %v", err)
 			}
@@ -229,64 +229,64 @@ func TestCheckAggregatesFilters(t *testing.T) {
 	}
 }
 
-// TestCheckInconsistentIndex covers the integrity rule for disagreement
+// TestUPKICheckInconsistentIndex covers the integrity rule for disagreement
 // between index coverage and a selected filter's own coverage metadata.
-// TestCheckInconsistentIndex covers filters whose own coverage disagrees with
+// TestUPKICheckInconsistentIndex covers filters whose own coverage disagrees with
 // the index entry that selected them. Such a filter cannot answer, so the
-// result is NotCovered rather than an error, and another selected filter can
+// result is upkiNotCovered rather than an error, and another selected filter can
 // still answer.
-func TestCheckInconsistentIndex(t *testing.T) {
+func TestUPKICheckInconsistentIndex(t *testing.T) {
 	t.Parallel()
 
-	log := filledLogID(0x11)
-	issuer := newTestCertificate(t, big.NewInt(checkTestIssuerSerial))
-	otherIssuer := newTestCertificate(t, big.NewInt(checkTestOtherIssuerSerial))
+	log := upkiFilledLogID(0x11)
+	issuer := upkiNewTestCertificate(t, big.NewInt(upkiCheckTestIssuerSerial))
+	otherIssuer := upkiNewTestCertificate(t, big.NewInt(upkiCheckTestOtherIssuerSerial))
 	issuerHash := sha256.Sum256(issuer.RawSubjectPublicKeyInfo)
 	otherHash := sha256.Sum256(otherIssuer.RawSubjectPublicKeyInfo)
-	sct := testSCTExtension(t, serializedSCT(SCT{logID: log, timestamp: checkTestSCTTime}))
-	leaf := newTestCertificateWithExtension(t, big.NewInt(checkTestLeafSerial), &sct)
-	indexCoverage := testIndexCoverage{logID: log, low: checkTestCoverageLow, high: checkTestCoverageHigh}
-	disagreeingCoverage := testCoverage{logID: filledLogID(0x22), low: checkTestCoverageLow, high: checkTestCoverageHigh}
-	covered := testCoverage{logID: log, low: checkTestCoverageLow, high: checkTestCoverageHigh}
+	sct := upkiTestSCTExtension(t, upkiSerializedSCT(upkiSCT{logID: log, timestamp: upkiCheckTestSCTTime}))
+	leaf := upkiNewTestCertificateWithExtension(t, big.NewInt(upkiCheckTestLeafSerial), &sct)
+	indexCoverage := upkiTestIndexCoverage{logID: log, low: upkiCheckTestCoverageLow, high: upkiCheckTestCoverageHigh}
+	disagreeingCoverage := upkiTestCoverage{logID: upkiFilledLogID(0x22), low: upkiCheckTestCoverageLow, high: upkiCheckTestCoverageHigh}
+	covered := upkiTestCoverage{logID: log, low: upkiCheckTestCoverageLow, high: upkiCheckTestCoverageHigh}
 
 	tests := []struct {
 		name    string
-		index   []testIndexFilter
+		index   []upkiTestIndexFilter
 		filters map[string][]byte
 	}{
 		{
 			name:  "every selected filter disagrees",
-			index: []testIndexFilter{{filename: "bad.filter", coverage: []testIndexCoverage{indexCoverage}}},
-			filters: map[string][]byte{"bad.filter": encodeTestFilter(
-				[]testCoverage{disagreeingCoverage}, []testBlock{{issuer: issuerHash}}, 0)},
+			index: []upkiTestIndexFilter{{filename: "bad.filter", coverage: []upkiTestIndexCoverage{indexCoverage}}},
+			filters: map[string][]byte{"bad.filter": upkiEncodeTestFilter(
+				[]upkiTestCoverage{disagreeingCoverage}, []upkiTestBlock{{issuer: issuerHash}}, 0)},
 		},
 		{
 			name: "not enrolled filter confirms coverage",
-			index: []testIndexFilter{
-				{filename: "bad.filter", coverage: []testIndexCoverage{indexCoverage}},
-				{filename: "covered.filter", coverage: []testIndexCoverage{indexCoverage}},
+			index: []upkiTestIndexFilter{
+				{filename: "bad.filter", coverage: []upkiTestIndexCoverage{indexCoverage}},
+				{filename: "covered.filter", coverage: []upkiTestIndexCoverage{indexCoverage}},
 			},
 			filters: map[string][]byte{
-				"bad.filter": encodeTestFilter(
-					[]testCoverage{disagreeingCoverage}, []testBlock{{issuer: issuerHash}}, 0),
-				"covered.filter": encodeTestFilter(
-					[]testCoverage{covered}, []testBlock{{issuer: otherHash}}, 0),
+				"bad.filter": upkiEncodeTestFilter(
+					[]upkiTestCoverage{disagreeingCoverage}, []upkiTestBlock{{issuer: issuerHash}}, 0),
+				"covered.filter": upkiEncodeTestFilter(
+					[]upkiTestCoverage{covered}, []upkiTestBlock{{issuer: otherHash}}, 0),
 			},
 		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			dir, indexFile := writeTestCache(t, encodeTestIndex(test.index), test.filters)
-			got, err := Check(dir, indexFile, [][]*x509.Certificate{{leaf, issuer}})
-			if err != nil || got != NotCovered {
+			dir, indexFile := upkiWriteTestCache(t, upkiEncodeTestIndex(test.index), test.filters)
+			got, err := upkiCheck(dir, indexFile, [][]*x509.Certificate{{leaf, issuer}})
+			if err != nil || got != upkiNotCovered {
 				t.Fatalf("Check = %v, %v, want NotCovered, nil", got, err)
 			}
 		})
 	}
 }
 
-// TestCheckAggregatesChains verifies that every distinct issuer key among the
+// TestUPKICheckAggregatesChains verifies that every distinct issuer key among the
 // verified paths is considered: revocation on any path wins, while one
 // conclusive good path is sufficient when the remaining paths cannot answer.
 //
@@ -294,53 +294,53 @@ func TestCheckInconsistentIndex(t *testing.T) {
 // leaf's signature, so they share one issuer key. Distinct lookup keys arise
 // only when intermediates encode that key with different SPKI bytes. Two
 // issuer certificates with different keys stand in for that case here.
-func TestCheckAggregatesChains(t *testing.T) {
+func TestUPKICheckAggregatesChains(t *testing.T) {
 	t.Parallel()
 
-	log := filledLogID(0x11)
-	issuerA := newTestCertificate(t, big.NewInt(checkTestIssuerSerial))
-	issuerB := newTestCertificate(t, big.NewInt(checkTestOtherIssuerSerial))
+	log := upkiFilledLogID(0x11)
+	issuerA := upkiNewTestCertificate(t, big.NewInt(upkiCheckTestIssuerSerial))
+	issuerB := upkiNewTestCertificate(t, big.NewInt(upkiCheckTestOtherIssuerSerial))
 	hashA := sha256.Sum256(issuerA.RawSubjectPublicKeyInfo)
 	hashB := sha256.Sum256(issuerB.RawSubjectPublicKeyInfo)
-	coverage := testCoverage{logID: log, low: checkTestCoverageLow, high: checkTestCoverageHigh}
-	indexCoverage := testIndexCoverage{logID: log, low: checkTestCoverageLow, high: checkTestCoverageHigh}
-	sct := testSCTExtension(t, serializedSCT(SCT{logID: log, timestamp: checkTestSCTTime}))
-	leaf := newTestCertificateWithExtension(t, big.NewInt(checkTestLeafSerial), &sct)
+	coverage := upkiTestCoverage{logID: log, low: upkiCheckTestCoverageLow, high: upkiCheckTestCoverageHigh}
+	indexCoverage := upkiTestIndexCoverage{logID: log, low: upkiCheckTestCoverageLow, high: upkiCheckTestCoverageHigh}
+	sct := upkiTestSCTExtension(t, upkiSerializedSCT(upkiSCT{logID: log, timestamp: upkiCheckTestSCTTime}))
+	leaf := upkiNewTestCertificateWithExtension(t, big.NewInt(upkiCheckTestLeafSerial), &sct)
 
 	tests := []struct {
 		name    string
 		filters map[string][]byte
 		chains  [][]*x509.Certificate
-		want    Result
+		want    upkiResult
 	}{
 		{
 			name: "revocation on alternate chain wins",
 			filters: map[string][]byte{
-				"good.filter":    encodeTestFilter([]testCoverage{coverage}, []testBlock{{issuer: hashA}}, 0),
-				"revoked.filter": encodeTestFilter([]testCoverage{coverage}, []testBlock{{issuer: hashB, inverted: 1}}, 0),
+				"good.filter":    upkiEncodeTestFilter([]upkiTestCoverage{coverage}, []upkiTestBlock{{issuer: hashA}}, 0),
+				"revoked.filter": upkiEncodeTestFilter([]upkiTestCoverage{coverage}, []upkiTestBlock{{issuer: hashB, inverted: 1}}, 0),
 			},
 			chains: [][]*x509.Certificate{{leaf, issuerA}, {leaf, issuerB}},
-			want:   Revoked,
+			want:   upkiRevoked,
 		},
 		{
 			name: "good chain and uncovered alternate",
 			filters: map[string][]byte{
-				"good.filter":    encodeTestFilter([]testCoverage{coverage}, []testBlock{{issuer: hashA}}, 0),
-				"revoked.filter": encodeTestFilter([]testCoverage{coverage}, []testBlock{{issuer: issuerSPKIHash{0xff}, inverted: 1}}, 0),
+				"good.filter":    upkiEncodeTestFilter([]upkiTestCoverage{coverage}, []upkiTestBlock{{issuer: hashA}}, 0),
+				"revoked.filter": upkiEncodeTestFilter([]upkiTestCoverage{coverage}, []upkiTestBlock{{issuer: upkiIssuerSPKIHash{0xff}, inverted: 1}}, 0),
 			},
 			chains: [][]*x509.Certificate{{leaf, issuerA}, {leaf, issuerB}, {leaf}},
-			want:   NotRevoked,
+			want:   upkiNotRevoked,
 		},
 	}
-	index := encodeTestIndex([]testIndexFilter{
-		{filename: "good.filter", coverage: []testIndexCoverage{indexCoverage}},
-		{filename: "revoked.filter", coverage: []testIndexCoverage{indexCoverage}},
+	index := upkiEncodeTestIndex([]upkiTestIndexFilter{
+		{filename: "good.filter", coverage: []upkiTestIndexCoverage{indexCoverage}},
+		{filename: "revoked.filter", coverage: []upkiTestIndexCoverage{indexCoverage}},
 	})
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			dir, indexFile := writeTestCache(t, index, test.filters)
-			got, err := Check(dir, indexFile, test.chains)
+			dir, indexFile := upkiWriteTestCache(t, index, test.filters)
+			got, err := upkiCheck(dir, indexFile, test.chains)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -351,35 +351,35 @@ func TestCheckAggregatesChains(t *testing.T) {
 	}
 }
 
-// TestCheckReopensIndex simulates the cache publication protocol around a
+// TestUPKICheckReopensIndex simulates the cache publication protocol around a
 // held index descriptor and verifies successful, bounded, and missing-data
 // retry outcomes.
-func TestCheckReopensIndex(t *testing.T) {
+func TestUPKICheckReopensIndex(t *testing.T) {
 	t.Parallel()
 
-	log := filledLogID(0x11)
-	issuer := newTestCertificate(t, big.NewInt(checkTestIssuerSerial))
+	log := upkiFilledLogID(0x11)
+	issuer := upkiNewTestCertificate(t, big.NewInt(upkiCheckTestIssuerSerial))
 	issuerHash := sha256.Sum256(issuer.RawSubjectPublicKeyInfo)
-	coverage := testCoverage{logID: log, low: checkTestCoverageLow, high: checkTestCoverageHigh}
-	indexCoverage := testIndexCoverage{logID: log, low: checkTestCoverageLow, high: checkTestCoverageHigh}
-	sct := testSCTExtension(t, serializedSCT(SCT{logID: log, timestamp: checkTestSCTTime}))
-	leaf := newTestCertificateWithExtension(t, big.NewInt(checkTestLeafSerial), &sct)
+	coverage := upkiTestCoverage{logID: log, low: upkiCheckTestCoverageLow, high: upkiCheckTestCoverageHigh}
+	indexCoverage := upkiTestIndexCoverage{logID: log, low: upkiCheckTestCoverageLow, high: upkiCheckTestCoverageHigh}
+	sct := upkiTestSCTExtension(t, upkiSerializedSCT(upkiSCT{logID: log, timestamp: upkiCheckTestSCTTime}))
+	leaf := upkiNewTestCertificateWithExtension(t, big.NewInt(upkiCheckTestLeafSerial), &sct)
 	chain := [][]*x509.Certificate{{leaf, issuer}}
 	indexNaming := func(filename string) []byte {
 
-		return encodeTestIndex([]testIndexFilter{{filename: filename, coverage: []testIndexCoverage{indexCoverage}}})
+		return upkiEncodeTestIndex([]upkiTestIndexFilter{{filename: filename, coverage: []upkiTestIndexCoverage{indexCoverage}}})
 	}
 
 	t.Run("superseded index", func(t *testing.T) {
 		t.Parallel()
-		dir, oldIndex := writeTestCache(t, indexNaming("old.filter"), nil)
-		if err := os.WriteFile(filepath.Join(dir, "new.filter"), encodeTestFilter(
-			[]testCoverage{coverage}, []testBlock{{issuer: issuerHash, inverted: 1}}, 0), 0o644); err != nil {
+		dir, oldIndex := upkiWriteTestCache(t, indexNaming("old.filter"), nil)
+		if err := os.WriteFile(filepath.Join(dir, "new.filter"), upkiEncodeTestFilter(
+			[]upkiTestCoverage{coverage}, []upkiTestBlock{{issuer: issuerHash, inverted: 1}}, 0), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		replaceTestIndex(t, dir, indexNaming("new.filter"))
-		got, err := Check(dir, oldIndex, chain)
-		if err != nil || got != Revoked {
+		upkiReplaceTestIndex(t, dir, indexNaming("new.filter"))
+		got, err := upkiCheck(dir, oldIndex, chain)
+		if err != nil || got != upkiRevoked {
 			t.Fatalf("Check = %v, %v, want Revoked, nil", got, err)
 		}
 	})
@@ -387,56 +387,56 @@ func TestCheckReopensIndex(t *testing.T) {
 	t.Run("retries bounded", func(t *testing.T) {
 		t.Parallel()
 		// The index names a filter file that never appears, so every reopen
-		// finds the same index and the same missing file. Check must give up
-		// after maxIndexReopens and report the missing file instead of
+		// finds the same index and the same missing file. upkiCheck must give up
+		// after upkiMaxIndexReopens and report the missing file instead of
 		// retrying forever.
-		dir, indexFile := writeTestCache(t, indexNaming("missing.filter"), nil)
-		got, err := Check(dir, indexFile, chain)
-		if !errors.Is(err, os.ErrNotExist) || got != NotCovered {
+		dir, indexFile := upkiWriteTestCache(t, indexNaming("missing.filter"), nil)
+		got, err := upkiCheck(dir, indexFile, chain)
+		if !errors.Is(err, os.ErrNotExist) || got != upkiNotCovered {
 			t.Fatalf("Check = %v, %v, want NotCovered and os.ErrNotExist", got, err)
 		}
 	})
 
 	t.Run("index removed before retry", func(t *testing.T) {
 		t.Parallel()
-		dir, indexFile := writeTestCache(t, indexNaming("missing.filter"), nil)
-		if err := os.Remove(filepath.Join(dir, IndexFilename)); err != nil {
+		dir, indexFile := upkiWriteTestCache(t, indexNaming("missing.filter"), nil)
+		if err := os.Remove(filepath.Join(dir, upkiIndexFilename)); err != nil {
 			t.Fatal(err)
 		}
-		got, err := Check(dir, indexFile, chain)
-		if !errors.Is(err, ErrNoData) || got != NotCovered {
+		got, err := upkiCheck(dir, indexFile, chain)
+		if !errors.Is(err, upkiErrNoData) || got != upkiNotCovered {
 			t.Fatalf("Check = %v, %v, want NotCovered and ErrNoData", got, err)
 		}
 	})
 }
 
-func TestCheckErrors(t *testing.T) {
+func TestUPKICheckErrors(t *testing.T) {
 	t.Parallel()
 
-	dir, indexFile := writeTestCache(t, nil, nil)
-	if got, err := Check(dir, indexFile, nil); err == nil || got != NotCovered {
+	dir, indexFile := upkiWriteTestCache(t, nil, nil)
+	if got, err := upkiCheck(dir, indexFile, nil); err == nil || got != upkiNotCovered {
 		t.Fatalf("Check(nil) = %v, %v, want NotCovered and an error", got, err)
 	}
 
-	indexFile, err := os.Open(filepath.Join(dir, IndexFilename))
+	indexFile, err := os.Open(filepath.Join(dir, upkiIndexFilename))
 	if err != nil {
 		t.Fatal(err)
 	}
 	leaf := &x509.Certificate{
-		Extensions:        []pkix.Extension{testSCTExtension(t, serializedSCT(SCT{}))},
+		Extensions:        []pkix.Extension{upkiTestSCTExtension(t, upkiSerializedSCT(upkiSCT{}))},
 		RawTBSCertificate: []byte{0xde, 0xad},
 	}
-	if got, err := Check(dir, indexFile, [][]*x509.Certificate{{leaf, newTestCertificate(t, big.NewInt(1))}}); !errors.Is(err, errMalformedTBSCertificate) || got != NotCovered {
+	if got, err := upkiCheck(dir, indexFile, [][]*x509.Certificate{{leaf, upkiNewTestCertificate(t, big.NewInt(1))}}); !errors.Is(err, upkiErrMalformedTBSCertificate) || got != upkiNotCovered {
 		t.Fatalf("Check(malformed serial) = %v, %v", got, err)
 	}
 }
 
-func TestCheckClosesIndex(t *testing.T) {
+func TestUPKICheckClosesIndex(t *testing.T) {
 	t.Parallel()
 
-	dir, indexFile := writeTestCache(t, []byte("not read"), nil)
-	leaf := newTestCertificate(t, big.NewInt(1))
-	if _, err := Check(dir, indexFile, [][]*x509.Certificate{{leaf, leaf}}); err != nil {
+	dir, indexFile := upkiWriteTestCache(t, []byte("not read"), nil)
+	leaf := upkiNewTestCertificate(t, big.NewInt(1))
+	if _, err := upkiCheck(dir, indexFile, [][]*x509.Certificate{{leaf, leaf}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := indexFile.Close(); !errors.Is(err, os.ErrClosed) {
@@ -444,15 +444,15 @@ func TestCheckClosesIndex(t *testing.T) {
 	}
 }
 
-func TestExtractSCTs(t *testing.T) {
+func TestUPKIExtractSCTs(t *testing.T) {
 	t.Parallel()
 
-	sctA := SCT{logID: filledLogID(0x11), timestamp: 1700000000000}
-	sctB := SCT{logID: filledLogID(0x22), timestamp: 1700000123456}
+	sctA := upkiSCT{logID: upkiFilledLogID(0x11), timestamp: 1700000000000}
+	sctB := upkiSCT{logID: upkiFilledLogID(0x22), timestamp: 1700000123456}
 	tests := []struct {
 		name string
 		cert *x509.Certificate
-		want []SCT
+		want []upkiSCT
 	}{
 		{
 			name: "absent",
@@ -460,25 +460,25 @@ func TestExtractSCTs(t *testing.T) {
 		},
 		{
 			name: "multiple",
-			cert: certificateWithSCTExtension(t, serializedSCT(sctA), serializedSCT(sctB)),
-			want: []SCT{sctA, sctB},
+			cert: upkiCertificateWithSCTExtension(t, upkiSerializedSCT(sctA), upkiSerializedSCT(sctB)),
+			want: []upkiSCT{sctA, sctB},
 		},
 		{
 			// An SCT whose version byte is not 0 (v1) is skipped without
 			// parsing its body, so everything after the version is arbitrary.
 			name: "unknown version ignored",
-			cert: certificateWithSCTExtension(t,
-				serializedSCT(sctA),
+			cert: upkiCertificateWithSCTExtension(t,
+				upkiSerializedSCT(sctA),
 				append([]byte{1}, []byte("arbitrary")...),
-				serializedSCT(sctB)),
-			want: []SCT{sctA, sctB},
+				upkiSerializedSCT(sctB)),
+			want: []upkiSCT{sctA, sctB},
 		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, err := ExtractSCTs(test.cert)
+			got, err := upkiExtractSCTs(test.cert)
 			if err != nil {
 				t.Fatalf("ExtractSCTs: %v", err)
 			}
@@ -489,10 +489,10 @@ func TestExtractSCTs(t *testing.T) {
 	}
 }
 
-func TestExtractSCTsMalformed(t *testing.T) {
+func TestUPKIExtractSCTsMalformed(t *testing.T) {
 	t.Parallel()
 
-	valid := sctExtensionValue(t, serializedSCT(SCT{}))
+	valid := upkiSCTExtensionValue(t, upkiSerializedSCT(upkiSCT{}))
 	// The extension value nests four length-delimited layers: an ASN.1
 	// OCTET STRING, a uint16-prefixed SCT list, a uint16-prefixed
 	// serialized SCT, and inside it the fixed fields (version, 32-byte log
@@ -515,33 +515,33 @@ func TestExtractSCTsMalformed(t *testing.T) {
 		{
 			// SCT list length 5 (0x0005), with one byte following.
 			name:  "SCT list truncated",
-			value: asn1OctetString(t, []byte{0, 5, 0}),
+			value: upkiASN1OctetString(t, []byte{0, 5, 0}),
 		},
 		{
 			// SCT list length 3 holding a serialized SCT length of 5
 			// (0x0005) with one byte following.
 			name:  "serialized SCT length truncated",
-			value: asn1OctetString(t, []byte{0, 3, 0, 5, 0}),
+			value: upkiASN1OctetString(t, []byte{0, 3, 0, 5, 0}),
 		},
 		{
 			// A zero-length serialized SCT, so no version byte.
 			name:  "version missing",
-			value: sctExtensionValue(t, nil),
+			value: upkiSCTExtensionValue(t, nil),
 		},
 		{
 			// Version 0 (v1) followed by one byte of the 32-byte log ID.
 			name:  "log ID truncated",
-			value: sctExtensionValue(t, []byte{0, 1}),
+			value: upkiSCTExtensionValue(t, []byte{0, 1}),
 		},
 		{
 			// Version and log ID, with no timestamp.
 			name:  "timestamp truncated",
-			value: sctExtensionValue(t, append([]byte{0}, make([]byte, 32)...)),
+			value: upkiSCTExtensionValue(t, append([]byte{0}, make([]byte, 32)...)),
 		},
 		{
 			// Version, log ID and timestamp, with no CT extensions length.
 			name:  "extensions truncated",
-			value: sctExtensionValue(t, append(append([]byte{0}, make([]byte, 32)...), make([]byte, 8)...)),
+			value: upkiSCTExtensionValue(t, append(append([]byte{0}, make([]byte, 32)...), make([]byte, 8)...)),
 		},
 	}
 	for _, test := range tests {
@@ -549,17 +549,17 @@ func TestExtractSCTsMalformed(t *testing.T) {
 			t.Parallel()
 
 			cert := &x509.Certificate{Extensions: []pkix.Extension{{
-				Id:    embeddedSCTOID,
+				Id:    upkiEmbeddedSCTOID,
 				Value: test.value,
 			}}}
-			if _, err := ExtractSCTs(cert); !errors.Is(err, errMalformedSCTExtension) {
+			if _, err := upkiExtractSCTs(cert); !errors.Is(err, upkiErrMalformedSCTExtension) {
 				t.Fatalf("ExtractSCTs error = %v, want errMalformedSCTExtension", err)
 			}
 		})
 	}
 }
 
-func TestRawSerial(t *testing.T) {
+func TestUPKIRawSerial(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
@@ -571,7 +571,7 @@ func TestRawSerial(t *testing.T) {
 		{
 			// A positive serial whose top bit is set. DER encodes it with
 			// a leading 0x00 so the INTEGER is not read as negative, and
-			// rawSerial must keep that byte, unlike big.Int.Bytes.
+			// upkiRawSerial must keep that byte, unlike big.Int.Bytes.
 			name:   "leading sign byte",
 			serial: new(big.Int).SetBytes([]byte{0x80, 0xab, 0xcd, 0xef}),
 			want:   []byte{0, 0x80, 0xab, 0xcd, 0xef},
@@ -581,7 +581,7 @@ func TestRawSerial(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			got, err := rawSerial(newTestCertificate(t, test.serial))
+			got, err := upkiRawSerial(upkiNewTestCertificate(t, test.serial))
 			if err != nil {
 				t.Fatalf("rawSerial: %v", err)
 			}
@@ -592,7 +592,7 @@ func TestRawSerial(t *testing.T) {
 	}
 }
 
-func TestRawSerialMalformed(t *testing.T) {
+func TestUPKIRawSerialMalformed(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
@@ -615,29 +615,29 @@ func TestRawSerialMalformed(t *testing.T) {
 			t.Parallel()
 
 			cert := &x509.Certificate{RawTBSCertificate: test.tbs}
-			if _, err := rawSerial(cert); !errors.Is(err, errMalformedTBSCertificate) {
+			if _, err := upkiRawSerial(cert); !errors.Is(err, upkiErrMalformedTBSCertificate) {
 				t.Fatalf("rawSerial error = %v, want errMalformedTBSCertificate", err)
 			}
 		})
 	}
 }
 
-func certificateWithSCTExtension(t *testing.T, scts ...[]byte) *x509.Certificate {
+func upkiCertificateWithSCTExtension(t *testing.T, scts ...[]byte) *x509.Certificate {
 	t.Helper()
 
-	return &x509.Certificate{Extensions: []pkix.Extension{testSCTExtension(t, scts...)}}
+	return &x509.Certificate{Extensions: []pkix.Extension{upkiTestSCTExtension(t, scts...)}}
 }
 
-func testSCTExtension(t *testing.T, scts ...[]byte) pkix.Extension {
+func upkiTestSCTExtension(t *testing.T, scts ...[]byte) pkix.Extension {
 	t.Helper()
 
 	return pkix.Extension{
-		Id:    embeddedSCTOID,
-		Value: sctExtensionValue(t, scts...),
+		Id:    upkiEmbeddedSCTOID,
+		Value: upkiSCTExtensionValue(t, scts...),
 	}
 }
 
-func sctExtensionValue(t *testing.T, scts ...[]byte) []byte {
+func upkiSCTExtensionValue(t *testing.T, scts ...[]byte) []byte {
 	t.Helper()
 
 	var list []byte
@@ -648,21 +648,21 @@ func sctExtensionValue(t *testing.T, scts ...[]byte) []byte {
 	inner := binary.BigEndian.AppendUint16(nil, uint16(len(list)))
 	inner = append(inner, list...)
 
-	return asn1OctetString(t, inner)
+	return upkiASN1OctetString(t, inner)
 }
 
-func serializedSCT(sct SCT) []byte {
+func upkiSerializedSCT(sct upkiSCT) []byte {
 	serialized := []byte{0} // version v1
 	serialized = append(serialized, sct.logID[:]...)
 	serialized = binary.BigEndian.AppendUint64(serialized, uint64(sct.timestamp))
-	// ExtractSCTs reads through the CT extensions and then discards the
+	// upkiExtractSCTs reads through the CT extensions and then discards the
 	// remainder of the length-delimited SCT, so no signature is needed.
 	serialized = append(serialized, 0, 0) // empty CtExtensions
 
 	return serialized
 }
 
-func asn1OctetString(t *testing.T, contents []byte) []byte {
+func upkiASN1OctetString(t *testing.T, contents []byte) []byte {
 	t.Helper()
 
 	var builder cryptobyte.Builder
@@ -675,8 +675,8 @@ func asn1OctetString(t *testing.T, contents []byte) []byte {
 	return encoded
 }
 
-func filledLogID(value byte) logID {
-	var id logID
+func upkiFilledLogID(value byte) upkiLogID {
+	var id upkiLogID
 	for i := range id {
 		id[i] = value
 	}
@@ -684,12 +684,12 @@ func filledLogID(value byte) logID {
 	return id
 }
 
-func newTestCertificate(t *testing.T, serial *big.Int) *x509.Certificate {
+func upkiNewTestCertificate(t *testing.T, serial *big.Int) *x509.Certificate {
 	t.Helper()
-	return newTestCertificateWithExtension(t, serial, nil)
+	return upkiNewTestCertificateWithExtension(t, serial, nil)
 }
 
-func newTestCertificateWithExtension(t *testing.T, serial *big.Int, extension *pkix.Extension) *x509.Certificate {
+func upkiNewTestCertificateWithExtension(t *testing.T, serial *big.Int, extension *pkix.Extension) *x509.Certificate {
 	t.Helper()
 
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -717,11 +717,11 @@ func newTestCertificateWithExtension(t *testing.T, serial *big.Int, extension *p
 	return cert
 }
 
-func writeTestCache(t *testing.T, index []byte, filters map[string][]byte) (string, *os.File) {
+func upkiWriteTestCache(t *testing.T, index []byte, filters map[string][]byte) (string, *os.File) {
 	t.Helper()
 
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, IndexFilename), index, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, upkiIndexFilename), index, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	for name, data := range filters {
@@ -729,7 +729,7 @@ func writeTestCache(t *testing.T, index []byte, filters map[string][]byte) (stri
 			t.Fatal(err)
 		}
 	}
-	indexFile, err := OpenIndex(filepath.Join(dir, IndexFilename))
+	indexFile, err := upkiOpenIndex(filepath.Join(dir, upkiIndexFilename))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -737,7 +737,7 @@ func writeTestCache(t *testing.T, index []byte, filters map[string][]byte) (stri
 	return dir, indexFile
 }
 
-func replaceTestIndex(t *testing.T, dir string, data []byte) {
+func upkiReplaceTestIndex(t *testing.T, dir string, data []byte) {
 	t.Helper()
 
 	const temporary = "next-index.bin"
@@ -751,7 +751,7 @@ func replaceTestIndex(t *testing.T, dir string, data []byte) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	if err := root.Rename(temporary, IndexFilename); err != nil {
+	if err := root.Rename(temporary, upkiIndexFilename); err != nil {
 		t.Fatal(err)
 	}
 }
