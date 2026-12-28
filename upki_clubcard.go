@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"math/bits"
 
-	"golang.org/x/crypto/cryptobyte"
+	"github.com/metacubex/cryptobyte"
 )
 
 // This file implements the in-memory query side of the clubcard membership

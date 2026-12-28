@@ -17,7 +17,7 @@ import (
 	"sync"
 	"testing"
 
-	"golang.org/x/crypto/cryptobyte"
+	"github.com/metacubex/cryptobyte"
 )
 
 func TestUPKIIndexLookup(t *testing.T) {

@@ -13,8 +13,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"golang.org/x/crypto/cryptobyte"
-	"golang.org/x/crypto/cryptobyte/asn1"
+	"github.com/metacubex/cryptobyte"
+	"github.com/metacubex/cryptobyte/asn1"
 )
 
 // upkiResult is the aggregate result of checking a leaf certificate across all
