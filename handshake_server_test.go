@@ -10,7 +10,6 @@ import (
 	"crypto"
 	"crypto/ecdh"
 	"crypto/elliptic"
-	internalrand "crypto/internal/rand"
 	"crypto/rand"
 	"crypto/x509/pkix"
 	"encoding/pem"
@@ -1410,9 +1409,9 @@ func (zeroSource) Read(b []byte) (n int, err error) {
 func benchmarkHandshakeServer(b *testing.B, version uint16, cipherSuite uint16, curve CurveID, cert []byte, key crypto.PrivateKey) {
 	config := testConfigServer()
 
-	// cryptotest.SetGlobalRandom does not support *testing.B
-	internalrand.SetTestingReader(zeroSource{})
-	defer internalrand.SetTestingReader(nil)
+	// Replay the same server handshake on each iteration.
+	b.Setenv("GODEBUG", os.Getenv("GODEBUG")+",cryptocustomrand=1")
+	config.Rand = zeroSource{}
 
 	config.CipherSuites = []uint16{cipherSuite}
 	config.CurvePreferences = []CurveID{curve}
