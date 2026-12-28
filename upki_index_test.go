@@ -145,7 +145,7 @@ func TestUPKIIndexLookupConcurrent(t *testing.T) {
 		queryTime        upkiTimestamp = 5
 	)
 	var filters []upkiTestIndexFilter
-	for i := range logCount {
+	for i := 0; i < logCount; i++ {
 		filters = append(filters, upkiTestIndexFilter{
 			filename: fmt.Sprintf("filter-%d", i),
 			coverage: []upkiTestIndexCoverage{{logID: upkiLogID{byte(i + 1)}, low: coverageLow, high: coverageHigh}},
@@ -155,9 +155,9 @@ func TestUPKIIndexLookupConcurrent(t *testing.T) {
 
 	var wg sync.WaitGroup
 	errs := make(chan error, workerCount)
-	for worker := range workerCount {
+	for worker := 0; worker < workerCount; worker++ {
 		wg.Go(func() {
-			for iteration := range lookupsPerWorker {
+			for iteration := 0; iteration < lookupsPerWorker; iteration++ {
 				i := (worker + iteration) % len(filters)
 				got, err := idx.lookup(upkiLogID{byte(i + 1)}, queryTime)
 				if err != nil {

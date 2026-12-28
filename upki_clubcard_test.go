@@ -40,21 +40,21 @@ func upkiNontrivialSerials(issuer upkiIssuerSPKIHash) (revoked, good [][]byte) {
 	switch issuer {
 	case upkiNontrivialIssuer:
 		revoked = append(revoked, []byte{upkiNontrivialRevokedSerial})
-		for i := range 256 {
+		for i := 0; i < 256; i++ {
 			revoked = append(revoked, []byte{0x01, byte(i)})
 		}
-		for i := range 64 {
+		for i := 0; i < 64; i++ {
 			revoked = append(revoked, []byte{0x02, byte(i)})
 		}
 		good = append(good, []byte{upkiNontrivialGoodSerial}, []byte{0x2c}, []byte{0x2d}, []byte{0x2e})
-		for i := range 32 {
+		for i := 0; i < 32; i++ {
 			good = append(good, []byte{0x03, byte(i)})
 		}
 	case upkiNontrivialOtherIssuer:
-		for i := range 16 {
+		for i := 0; i < 16; i++ {
 			revoked = append(revoked, []byte{0xb0, byte(i)})
 		}
-		for i := range 8 {
+		for i := 0; i < 8; i++ {
 			good = append(good, []byte{0xb1, byte(i)})
 		}
 	}
@@ -377,7 +377,7 @@ func TestUPKIFilterContains(t *testing.T) {
 		var hash [32]byte
 		hash[0] = 0x04
 		meta := &upkiBlockMeta{hModulus: 1, hRank: 3, gModulus: 1}
-		for column := range int(meta.hRank) {
+		for column := 0; column < int(meta.hRank); column++ {
 			x := [][]uint64{make([]uint64, 4), make([]uint64, 4), make([]uint64, 4)}
 			upkiSetFilterRowBit(x, column, 2)
 			f := &upkiFilter{x: x, y: make([]uint64, 4)}
@@ -581,7 +581,7 @@ func upkiEncodeTestFilter(coverage []upkiTestCoverage, blocks []upkiTestBlock, c
 		}
 	}
 	builder.AddUint8(columns)
-	for range columns {
+	for i := uint8(0); i < columns; i++ {
 		builder.AddUint32(0)
 	}
 	builder.AddUint32(0)

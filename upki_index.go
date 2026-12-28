@@ -121,7 +121,7 @@ func upkiNewIndex(f *os.File) (*upkiIndex, error) {
 	logDir := tables[filenamesLen:]
 
 	filenames := make([]string, numFilenames)
-	for i := range numFilenames {
+	for i := 0; i < numFilenames; i++ {
 		slot := filenamesBuf[i*upkiFilenameSize : (i+1)*upkiFilenameSize]
 		end := bytes.IndexByte(slot, 0)
 		if end < 0 {
@@ -210,7 +210,7 @@ func upkiValidateEntrySections(logDir []byte, numLogs int, tablesEnd, fileSize i
 	type span struct{ start, end int64 }
 
 	spans := make([]span, 0, numLogs)
-	for i := range numLogs {
+	for i := 0; i < numLogs; i++ {
 		off := i * upkiLogDirEntrySize
 		entryOffset := int64(binary.BigEndian.Uint64(logDir[off+32 : off+40]))
 		count := int64(binary.BigEndian.Uint16(logDir[off+40 : off+42]))
@@ -274,7 +274,7 @@ func (idx *upkiIndex) lookup(id upkiLogID, ts upkiTimestamp) ([]string, error) {
 	}
 
 	var filenames []string
-	for i := range int(count) {
+	for i := 0; i < int(count); i++ {
 		// entry is: filter_idx(u16) | min_ts(u64) | max_ts(u64).
 		off := i * upkiEntrySize
 		filterIdx := int(binary.BigEndian.Uint16(buf[off : off+2]))
