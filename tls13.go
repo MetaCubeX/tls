@@ -7,9 +7,10 @@
 package tls
 
 import (
-	"crypto/internal/fips140/hkdf"
-	"crypto/internal/fips140deps/byteorder"
+	"encoding/binary"
 	"hash"
+
+	"github.com/metacubex/hkdf"
 )
 
 // We don't set the service indicator in this package but we delegate that to
@@ -30,20 +31,28 @@ func tls13ExpandLabel[H hash.Hash](hash func() H, secret []byte, label string, c
 		panic("tls13: label or context too long")
 	}
 	hkdfLabel := make([]byte, 0, 2+1+len("tls13 ")+len(label)+1+len(context))
-	hkdfLabel = byteorder.BEAppendUint16(hkdfLabel, uint16(length))
+	hkdfLabel = binary.BigEndian.AppendUint16(hkdfLabel, uint16(length))
 	hkdfLabel = append(hkdfLabel, byte(len("tls13 ")+len(label)))
 	hkdfLabel = append(hkdfLabel, "tls13 "...)
 	hkdfLabel = append(hkdfLabel, label...)
 	hkdfLabel = append(hkdfLabel, byte(len(context)))
 	hkdfLabel = append(hkdfLabel, context...)
-	return hkdf.Expand(hash, secret, string(hkdfLabel), length)
+	b, err := hkdf.Expand(hash, secret, string(hkdfLabel), length)
+	if err != nil {
+		panic(err)
+	}
+	return b
 }
 
 func tls13extract[H hash.Hash](hash func() H, newSecret, currentSecret []byte) []byte {
 	if newSecret == nil {
 		newSecret = make([]byte, hash().Size())
 	}
-	return hkdf.Extract(hash, newSecret, currentSecret)
+	b, err := hkdf.Extract(hash, newSecret, currentSecret)
+	if err != nil {
+		panic(err)
+	}
+	return b
 }
 
 func tls13deriveSecret[H hash.Hash](hash func() H, secret []byte, label string, transcript hash.Hash) []byte {
