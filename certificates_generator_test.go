@@ -2,9 +2,11 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
+//go:build go1.27
+
 package tls
 
-//go:generate go test -run ^TestGenerateCertificates$ crypto/tls -generate
+//go:generate go test -run ^TestGenerateCertificates$ . -generate
 
 import (
 	"bytes"
@@ -28,10 +30,11 @@ import (
 	"github.com/metacubex/x509"
 )
 
+// The recorded fixtures require Go 1.27 or later for reproducible RSA key
+// generation. Older toolchains use the checked-in certificates directly.
 var generate = flag.Bool("generate", false, "regenerate certificates_test.go")
 
 func TestGenerateCertificates(t *testing.T) {
-	// The RSA key generation algorithm changed after Go 1.26.0.
 	if testing.Short() && !*generate {
 		t.Skip("set -generate to regenerate certificates_test.go, or run without -short to check")
 	}
@@ -392,10 +395,11 @@ package tls
 import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
-	"github.com/metacubex/mldsa"
 	"crypto/rsa"
-	"github.com/metacubex/x509"
 	"encoding/pem"
+
+	"github.com/metacubex/mldsa"
+	"github.com/metacubex/x509"
 )
 
 `)
@@ -480,6 +484,7 @@ func newTestCertPool(certPEM string) *x509.CertPool {
 		if err != nil {
 			t.Fatal(err)
 		}
+		existing = bytes.ReplaceAll(existing, []byte("\r\n"), []byte("\n"))
 		if !bytes.Equal(existing, src) {
 			t.Fatal("certificates_test.go is out of date; run go generate to update it")
 		}
