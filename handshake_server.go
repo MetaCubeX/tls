@@ -545,6 +545,7 @@ func (hs *serverHandshakeState) checkForResumption() error {
 	}
 
 	c.peerCertificates = sessionState.peerCertificates
+	c.activeCertHandles = sessionState.activeCertHandles
 	c.ocspResponse = sessionState.ocspResponse
 	c.scts = sessionState.scts
 	c.verifiedChains = sessionState.verifiedChains

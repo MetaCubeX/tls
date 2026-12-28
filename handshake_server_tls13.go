@@ -428,6 +428,7 @@ func (hs *serverHandshakeStateTLS13) checkForResumption() error {
 
 		c.didResume = true
 		c.peerCertificates = sessionState.peerCertificates
+		c.activeCertHandles = sessionState.activeCertHandles
 		c.ocspResponse = sessionState.ocspResponse
 		c.scts = sessionState.scts
 		c.verifiedChains = sessionState.verifiedChains
