@@ -10,7 +10,6 @@ import (
 	"crypto/ecdh"
 	"crypto/ecdsa"
 	"crypto/elliptic"
-	"crypto/internal/cryptotest"
 	"crypto/rand"
 	"crypto/x509/pkix"
 	"fmt"
@@ -33,10 +32,6 @@ func setPolicy(t *testing.T, kex, auth string) {
 		if v != "all" && v != "no256ecc" && v != "pq" {
 			t.Fatalf("unknown policy %q", v)
 		}
-	}
-	if auth == "pq" {
-		// tlsauth=pq is refused at startup without ML-DSA.
-		cryptotest.MustMinimumFIPS140ModuleVersion(t, "v1.26.0")
 	}
 	oldKex, oldAuth := kexPolicy, authPolicy
 	kexPolicy, authPolicy = kex, auth
@@ -75,7 +70,6 @@ func TestPolicyCurves(t *testing.T) {
 }
 
 func TestPolicySignatureAlgorithms(t *testing.T) {
-	cryptotest.MustMinimumFIPS140ModuleVersion(t, "v1.26.0") // for ML-DSA
 	mldsa := []SignatureScheme{MLDSA44, MLDSA65, MLDSA87}
 	tls13 := []SignatureScheme{MLDSA44, MLDSA65, MLDSA87, PSSWithSHA256, ECDSAWithP256AndSHA256,
 		Ed25519, PSSWithSHA384, PSSWithSHA512, ECDSAWithP384AndSHA384, ECDSAWithP521AndSHA512}

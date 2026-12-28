@@ -11,7 +11,6 @@ import (
 	"crypto/ecdh"
 	"crypto/ecdsa"
 	"crypto/elliptic"
-	"crypto/internal/cryptotest"
 	"crypto/rand"
 	"crypto/x509/pkix"
 	"encoding/asn1"
@@ -2604,7 +2603,6 @@ func TestHandshakeMLDSA(t *testing.T) {
 				if v == VersionTLS10 {
 					skipFIPS(t) // TLS 1.0 is not allowed in FIPS 140-3 mode.
 				}
-				cryptotest.MustMinimumFIPS140ModuleVersion(t, "v1.26.0")
 				t.Parallel()
 				serverConfig := testConfigServer()
 				serverConfig.MinVersion = VersionTLS10
@@ -2627,7 +2625,6 @@ func TestHandshakeMLDSA(t *testing.T) {
 				}
 			})
 			t.Run(name+"/Client", func(t *testing.T) {
-				cryptotest.MustMinimumFIPS140ModuleVersion(t, "v1.26.0")
 				t.Parallel()
 				serverConfig := testConfigServer()
 				serverConfig.MinVersion = VersionTLS10
@@ -2652,7 +2649,6 @@ func TestHandshakeMLDSA(t *testing.T) {
 			})
 		}
 		t.Run(tt.name+"/CorruptedSignature/Server", func(t *testing.T) {
-			cryptotest.MustMinimumFIPS140ModuleVersion(t, "v1.26.0")
 			t.Parallel()
 			serverConfig := testConfigServer()
 			serverConfig.Certificates = []Certificate{{
@@ -2672,7 +2668,6 @@ func TestHandshakeMLDSA(t *testing.T) {
 			}
 		})
 		t.Run(tt.name+"/CorruptedSignature/Client", func(t *testing.T) {
-			cryptotest.MustMinimumFIPS140ModuleVersion(t, "v1.26.0")
 			t.Parallel()
 			serverConfig := testConfigServer()
 			serverConfig.ClientAuth = RequireAndVerifyClientCert
