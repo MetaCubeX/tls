@@ -19,7 +19,6 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
-	"internal/testenv"
 	"io"
 	"math"
 	"math/big"
@@ -548,7 +547,9 @@ func TestTLSUniqueMatches(t *testing.T) {
 }
 
 func TestVerifyHostname(t *testing.T) {
-	testenv.MustHaveExternalNetwork(t)
+	if os.Getenv("TLS_TEST_NETWORK") != "1" {
+		t.Skip("set TLS_TEST_NETWORK=1 to run external network tests")
+	}
 
 	c, err := Dial("tcp", "www.google.com:https", nil)
 	if err != nil {
@@ -571,14 +572,16 @@ func TestVerifyHostname(t *testing.T) {
 }
 
 func TestRealResumption(t *testing.T) {
-	testenv.MustHaveExternalNetwork(t)
+	if os.Getenv("TLS_TEST_NETWORK") != "1" {
+		t.Skip("set TLS_TEST_NETWORK=1 to run external network tests")
+	}
 
 	config := &Config{
 		ServerName:         "yahoo.com",
 		ClientSessionCache: NewLRUClientSessionCache(0),
 	}
 
-	for range 10 {
+	for i := 0; i < 10; i++ {
 		conn, err := Dial("tcp", "yahoo.com:443", config)
 		if err != nil {
 			t.Log("Dial error:", err)
@@ -2067,7 +2070,7 @@ func TestHandshakeMLKEM(t *testing.T) {
 		{
 			name: "GODEBUG tlsdemote256ecc=0",
 			preparation: func(t *testing.T) {
-				testenv.SetGODEBUG(t, "tlsdemote256ecc=0")
+				setGODEBUG(t, "tlsdemote256ecc=0")
 			},
 			serverConfig: func(config *Config) {
 				config.CurvePreferences = []CurveID{X25519}
@@ -2168,7 +2171,7 @@ func TestHandshakeMLKEM(t *testing.T) {
 		{
 			name: "GODEBUG tlsmlkem=0",
 			preparation: func(t *testing.T) {
-				testenv.SetGODEBUG(t, "tlsmlkem=0")
+				setGODEBUG(t, "tlsmlkem=0")
 			},
 			expectClient:   defaultWithoutPQ,
 			expectSelected: CurveP384,
@@ -2176,8 +2179,8 @@ func TestHandshakeMLKEM(t *testing.T) {
 		{
 			name: "GODEBUG tlsmlkem=0 tlsdemote256ecc=0",
 			preparation: func(t *testing.T) {
-				testenv.SetGODEBUG(t, "tlsmlkem=0")
-				testenv.SetGODEBUG(t, "tlsdemote256ecc=0")
+				setGODEBUG(t, "tlsmlkem=0")
+				setGODEBUG(t, "tlsdemote256ecc=0")
 			},
 			expectClient:   []CurveID{X25519, CurveP256, CurveP384, CurveP521},
 			expectSelected: X25519,
@@ -2185,7 +2188,7 @@ func TestHandshakeMLKEM(t *testing.T) {
 		{
 			name: "GODEBUG tlssecpmlkem=0",
 			preparation: func(t *testing.T) {
-				testenv.SetGODEBUG(t, "tlssecpmlkem=0")
+				setGODEBUG(t, "tlssecpmlkem=0")
 			},
 			expectClient:   []CurveID{X25519MLKEM768, CurveP384, CurveP521, X25519, CurveP256},
 			expectSelected: X25519MLKEM768,
@@ -2193,8 +2196,8 @@ func TestHandshakeMLKEM(t *testing.T) {
 		{
 			name: "CurvePreferences override GODEBUG",
 			preparation: func(t *testing.T) {
-				testenv.SetGODEBUG(t, "tlsmlkem=0")
-				testenv.SetGODEBUG(t, "tlssecpmlkem=0")
+				setGODEBUG(t, "tlsmlkem=0")
+				setGODEBUG(t, "tlssecpmlkem=0")
 			},
 			clientConfig: func(config *Config) {
 				config.CurvePreferences = []CurveID{CurveP256, SecP256r1MLKEM768, MLKEM1024}
@@ -2418,7 +2421,7 @@ func TestAdvertisedSignatureAlgorithms(t *testing.T) {
 	// add SHA-1 to TLS 1.3-only lists.
 	for _, godebug := range []string{"tlssigalgscert=0", "tlssigalgscert=0,tlssha1=1"} {
 		t.Run(godebug, func(t *testing.T) {
-			testenv.SetGODEBUG(t, godebug)
+			setGODEBUG(t, godebug)
 			for _, tt := range versions {
 				t.Run(VersionName(tt.minVers)+"-"+VersionName(tt.maxVers), func(t *testing.T) {
 					checkDefault(t, tt.minVers, tt.maxVers)
@@ -2439,7 +2442,7 @@ func TestAdvertisedSignatureAlgorithms(t *testing.T) {
 	}
 
 	t.Run("tlssigalgscert=1", func(t *testing.T) {
-		testenv.SetGODEBUG(t, "tlssigalgscert=1")
+		setGODEBUG(t, "tlssigalgscert=1")
 		for _, tt := range versions {
 			t.Run(VersionName(tt.minVers)+"-"+VersionName(tt.maxVers), func(t *testing.T) {
 				checkLegacy(t, tt.minVers, tt.maxVers)

@@ -7,7 +7,6 @@ package tls
 import (
 	"crypto"
 	"crypto/internal/cryptotest"
-	"internal/testenv"
 	"strconv"
 	"testing"
 
@@ -60,7 +59,7 @@ func TestSignatureSelection(t *testing.T) {
 				cryptotest.MustMinimumFIPS140ModuleVersion(t, "v1.26.0")
 			}
 			if test.godebug != "" {
-				testenv.SetGODEBUG(t, test.godebug)
+				setGODEBUG(t, test.godebug)
 			} else {
 				t.Parallel()
 			}

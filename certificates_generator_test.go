@@ -19,7 +19,6 @@ import (
 	"flag"
 	"fmt"
 	"go/format"
-	"internal/testenv"
 	"math/big"
 	"os"
 	"strings"
@@ -34,7 +33,6 @@ import (
 var generate = flag.Bool("generate", false, "regenerate certificates_test.go")
 
 func TestGenerateCertificates(t *testing.T) {
-	testenv.MustHaveSource(t)
 	// The RSA key generation algorithm changed after Go 1.26.0.
 	icryptotest.MustMinimumFIPS140ModuleVersion(t, "v1.28.0")
 	if testing.Short() && !*generate {
@@ -42,7 +40,7 @@ func TestGenerateCertificates(t *testing.T) {
 	}
 
 	// Allow RSA keys below 1024 bits for testRSA512.
-	testenv.SetGODEBUG(t, "rsa1024min=0")
+	setGODEBUG(t, "rsa1024min=0")
 
 	cryptotest.SetGlobalRandom(t, 0)
 

@@ -12,7 +12,6 @@ import (
 	"crypto/x509/pkix"
 	"errors"
 	"fmt"
-	"internal/testenv"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -473,7 +472,7 @@ func TestUPKIRevocationGODEBUG(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			testenv.SetGODEBUG(t, test.godebug)
+			setGODEBUG(t, test.godebug)
 			clientConfig := chain.clientConfig("")
 			clientConfig.UPKIRevocation = test.config
 			err := clientConfig.checkUPKIRevocation(chain.verifiedChains())

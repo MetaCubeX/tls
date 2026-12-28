@@ -16,7 +16,6 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
-	"internal/testenv"
 	"io"
 	"net"
 	"os"
@@ -1782,7 +1781,7 @@ func expectError(t *testing.T, err error, sub string) {
 }
 
 func TestKeyTooSmallForRSAPSS(t *testing.T) {
-	testenv.SetGODEBUG(t, "rsa1024min=0")
+	setGODEBUG(t, "rsa1024min=0")
 	clientConn, serverConn := localPipe(t)
 	client := Client(clientConn, testConfigClient())
 	done := make(chan struct{})

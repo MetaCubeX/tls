@@ -14,10 +14,10 @@ import (
 	"crypto/rand"
 	"crypto/x509/pkix"
 	"fmt"
-	"internal/testenv"
 	"io"
 	"math/big"
 	"os"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -871,7 +871,11 @@ func TestPolicyGODEBUG(t *testing.T) {
 		{"tlsauth=1", "panic: crypto/tls: unknown GODEBUG setting tlsauth=1"},
 	} {
 		t.Run(test.godebug, func(t *testing.T) {
-			cmd := testenv.Command(t, testenv.Executable(t), "-test.run=^TestPolicyGODEBUG$")
+			exe, err := os.Executable()
+			if err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command(exe, "-test.run=^TestPolicyGODEBUG$")
 			cmd.Env = append(cmd.Environ(), "GODEBUG="+test.godebug, "GO_TLS_POLICY_TEST=1")
 			out, err := cmd.CombinedOutput()
 			if !strings.Contains(string(out), test.want) {
