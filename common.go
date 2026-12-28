@@ -12,7 +12,6 @@ import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
-	"crypto/fips140"
 	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/rsa"
@@ -1862,7 +1861,7 @@ func isDisabledSignatureAlgorithm(version uint16, s SignatureScheme, use sigAlgU
 			return true
 		}
 		// ML-DSA is not available in FIPS 140-3 module v1.0.0.
-		if fips140.Version() == "v1.0.0" {
+		if fips140Version() == "v1.0.0" {
 			return true
 		}
 		// ML-DSA codepoints are only defined for TLS 1.3.

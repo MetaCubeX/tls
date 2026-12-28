@@ -10,7 +10,6 @@ import (
 	"crypto/ecdh"
 	"crypto/ecdsa"
 	"crypto/elliptic"
-	"crypto/fips140"
 	"crypto/hpke"
 	"crypto/internal/cryptotest"
 	"crypto/rand"
@@ -860,7 +859,7 @@ func TestPolicyGODEBUG(t *testing.T) {
 		return
 	}
 	authPQ := "tlskex=all,tlsauth=pq"
-	if fips140.Version() == "v1.0.0" {
+	if fips140Version() == "v1.0.0" {
 		authPQ = "panic: crypto/tls: GODEBUG setting tlsauth=pq requires ML-DSA"
 	}
 	for _, test := range []struct{ godebug, want string }{

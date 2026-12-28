@@ -11,7 +11,6 @@ import (
 	"crypto/ecdh"
 	"crypto/ecdsa"
 	"crypto/elliptic"
-	"crypto/fips140"
 	"crypto/internal/cryptotest"
 	"crypto/mldsa"
 	"crypto/rand"
@@ -139,7 +138,7 @@ kohxS/xfFg/TEwRSSws+roJr4JFKpO2t3/be5OdqmQ==
 		{"RSA-untyped", rsaCertPEM, keyPEM}, // golang.org/issue/4477
 	}
 
-	if fips140.Version() != "v1.0.0" {
+	if fips140Version() != "v1.0.0" {
 		keyPairTests = append(keyPairTests,
 			test{"ML-DSA-44", testMLDSA44CertPEM, testingKey(testMLDSA44KeyPEM)},
 			test{"ML-DSA-65", testMLDSA65CertPEM, testingKey(testMLDSA65KeyPEM)},
@@ -2469,7 +2468,7 @@ func TestAdvertisedSignatureAlgorithms(t *testing.T) {
 func TestSupportedSignatureAlgorithmsMLDSAGating(t *testing.T) {
 	mldsaSchemes := []SignatureScheme{MLDSA44, MLDSA65, MLDSA87}
 
-	if fips140.Version() == "v1.0.0" {
+	if fips140Version() == "v1.0.0" {
 		fullRange := supportedSignatureAlgorithms(VersionTLS10, VersionTLS13)
 		fullRangeCert := enabledSignatureAlgorithms(VersionTLS10, VersionTLS13, sigAlgCertificate)
 		for _, s := range mldsaSchemes {
@@ -2521,7 +2520,7 @@ func TestHandshakeMLDSA(t *testing.T) {
 			serverConfig.Certificates = []Certificate{tt.cert}
 			clientConfig := testConfigClient()
 			_, cs, err := testHandshake(t, clientConfig, serverConfig)
-			if fips140.Version() == "v1.0.0" {
+			if fips140Version() == "v1.0.0" {
 				if err == nil {
 					t.Errorf("ML-DSA handshake unexpectedly succeeded with FIPS 140-3 module v1.0.0")
 				}
@@ -2550,7 +2549,7 @@ func TestHandshakeMLDSA(t *testing.T) {
 			clientConfig := testConfigClient()
 			clientConfig.Certificates = []Certificate{tt.client}
 			ss, _, err := testHandshake(t, clientConfig, serverConfig)
-			if fips140.Version() == "v1.0.0" {
+			if fips140Version() == "v1.0.0" {
 				if err == nil {
 					t.Errorf("ML-DSA handshake unexpectedly succeeded with FIPS 140-3 module v1.0.0")
 				}
@@ -2579,7 +2578,7 @@ func TestHandshakeMLDSA(t *testing.T) {
 			clientConfig := testConfigClient()
 			clientConfig.Certificates = []Certificate{tt.client}
 			ss, cs, err := testHandshake(t, clientConfig, serverConfig)
-			if fips140.Version() == "v1.0.0" {
+			if fips140Version() == "v1.0.0" {
 				if err == nil {
 					t.Errorf("ML-DSA handshake unexpectedly succeeded with FIPS 140-3 module v1.0.0")
 				}
