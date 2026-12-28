@@ -700,6 +700,7 @@ func (test *serverTest) run(t *testing.T, write bool) {
 	} else {
 		config = config.Clone()
 	}
+	config = prepareReferenceConfig(config)
 	server := Server(serverConn, config)
 
 	_, err := server.Write([]byte("hello, world\n"))

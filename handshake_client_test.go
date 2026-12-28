@@ -308,6 +308,7 @@ func (test *clientTest) run(t *testing.T, write bool) {
 	} else {
 		config = config.Clone()
 	}
+	config = prepareReferenceConfig(config)
 	client := Client(clientConn, config)
 	defer client.Close()
 
