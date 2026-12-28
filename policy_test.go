@@ -18,7 +18,6 @@ import (
 	"io"
 	"math/big"
 	"os"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -68,7 +67,7 @@ func TestPolicyCurves(t *testing.T) {
 			want := test.want
 			// The policy is a filter, so it applies to CurvePreferences, too.
 			config := &Config{CurvePreferences: all}
-			if got := config.curvePreferences(test.version); !slices.Equal(got, want) {
+			if got := config.curvePreferences(test.version); !slicesEqual(got, want) {
 				t.Errorf("got curves %v, want %v", got, want)
 			}
 		})
@@ -104,7 +103,7 @@ func TestPolicySignatureAlgorithms(t *testing.T) {
 	for _, test := range tests {
 		t.Run(fmt.Sprintf("tlskex=%s/tlsauth=%s/%s", test.kex, test.auth, VersionName(test.version)), func(t *testing.T) {
 			setPolicy(t, test.kex, test.auth)
-			if got := supportedSignatureAlgorithms(test.version, test.version); !slices.Equal(got, test.want) {
+			if got := supportedSignatureAlgorithms(test.version, test.version); !slicesEqual(got, test.want) {
 				t.Errorf("got signature algorithms %v, want %v", got, test.want)
 			}
 		})
@@ -120,7 +119,7 @@ func TestPolicySignatureAlgorithms(t *testing.T) {
 	// SHA-1 is left to the tlssha1 GODEBUG setting.
 	t.Setenv("GODEBUG", "tlssha1=1")
 	sha1 := []SignatureScheme{PKCS1WithSHA1, ECDSAWithSHA1}
-	if got := supportedSignatureAlgorithms(VersionTLS12, VersionTLS12); !slices.Equal(got[max(len(got)-2, 0):], sha1) {
+	if got := supportedSignatureAlgorithms(VersionTLS12, VersionTLS12); !slicesEqual(got[max(len(got)-2, 0):], sha1) {
 		t.Errorf("got signature algorithms %v with tlssha1=1, want them to end with %v", got, sha1)
 	}
 }
@@ -203,7 +202,7 @@ func TestPolicyClientHelloSignatureAlgorithms(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, algorithms := range [][]SignatureScheme{hello.supportedSignatureAlgorithms, hello.supportedSignatureAlgorithmsCert} {
-			if got, want := slices.Contains(algorithms, ECDSAWithP256AndSHA256), maxVersion == VersionTLS12; got != want {
+			if got, want := slicesContains(algorithms, ECDSAWithP256AndSHA256), maxVersion == VersionTLS12; got != want {
 				t.Errorf("max %s: got %v, want ECDSA/SHA-256 present = %t", VersionName(maxVersion), algorithms, want)
 			}
 		}

@@ -16,7 +16,6 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
-	"slices"
 	"testing"
 	"time"
 
@@ -482,7 +481,7 @@ func TestUPKIExtractSCTs(t *testing.T) {
 			if err != nil {
 				t.Fatalf("ExtractSCTs: %v", err)
 			}
-			if !slices.Equal(got, test.want) {
+			if !slicesEqual(got, test.want) {
 				t.Fatalf("ExtractSCTs = %v, want %v", got, test.want)
 			}
 		})

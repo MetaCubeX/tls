@@ -17,7 +17,6 @@ import (
 	"hash"
 	"io"
 	"net"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -102,7 +101,7 @@ func (c *Conn) makeClientHello() (*clientHelloMsg, map[CurveID]*keySharePrivateK
 	hello.cipherSuites = config.cipherSuites(hasAESGCMHardwareSupport)
 	// Don't advertise TLS 1.2-only cipher suites unless we're attempting TLS 1.2.
 	if maxVersion < VersionTLS12 {
-		hello.cipherSuites = slices.DeleteFunc(hello.cipherSuites, func(id uint16) bool {
+		hello.cipherSuites = slicesDeleteFunc(hello.cipherSuites, func(id uint16) bool {
 			return cipherSuiteByID(id).flags&suiteTLS12 != 0
 		})
 	}
@@ -190,7 +189,7 @@ func (c *Conn) makeClientHello() (*clientHelloMsg, map[CurveID]*keySharePrivateK
 		if err != nil {
 			return nil, nil, nil, err
 		}
-	} else if slices.Contains(supportedVersions, VersionTLS13) {
+	} else if slicesContains(supportedVersions, VersionTLS13) {
 		// Without a real ECHConfigList, attach a GREASE'd ECH extension so the
 		// outer ClientHello is indistinguishable from one carrying real ECH.
 		// See RFC 9849, Section 6.2. Skipped if GODEBUG=tlsechgrease=0.
@@ -212,7 +211,7 @@ func (c *Config) clientKeyShares(curves []CurveID) (map[CurveID]*keySharePrivate
 	}
 	groups := curves[:1]
 	p384Fallback := len(c.CurvePreferences) == 0 && curves[0] == X25519MLKEM768 &&
-		slices.Contains(curves, CurveP384) && tlsdemote256ecc.Value() != "0"
+		slicesContains(curves, CurveP384) && tlsdemote256ecc.Value() != "0"
 	if p384Fallback {
 		groups = []CurveID{X25519MLKEM768, CurveP384}
 	}
@@ -232,7 +231,7 @@ func (c *Config) clientKeyShares(curves []CurveID) (map[CurveID]*keySharePrivate
 		// With the default pair, P-384 supplies the fallback, so drop the
 		// standalone X25519 share. With a single selected group, keep the
 		// standalone share only if the client supports its curve.
-		if len(groupShares) == 2 && (p384Fallback || !slices.Contains(curves, groupShares[1].group)) {
+		if len(groupShares) == 2 && (p384Fallback || !slicesContains(curves, groupShares[1].group)) {
 			groupShares = groupShares[:1]
 		}
 		for _, share := range groupShares {

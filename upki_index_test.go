@@ -12,7 +12,6 @@ import (
 	"io"
 	"math"
 	"os"
-	"slices"
 	"sort"
 	"sync"
 	"testing"
@@ -61,7 +60,7 @@ func TestUPKIIndexLookup(t *testing.T) {
 			if err != nil {
 				t.Fatalf("lookup: %v", err)
 			}
-			if !slices.Equal(got, test.want) {
+			if !slicesEqual(got, test.want) {
 				t.Errorf("lookup = %q, want %q", got, test.want)
 			}
 		})
@@ -85,7 +84,7 @@ func TestUPKIIndexLookupMultipleFilters(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"first.filter", "second.filter"}
-	if !slices.Equal(got, want) {
+	if !slicesEqual(got, want) {
 		t.Fatalf("lookup = %q, want %q", got, want)
 	}
 }
@@ -166,7 +165,7 @@ func TestUPKIIndexLookupConcurrent(t *testing.T) {
 					errs <- err
 					return
 				}
-				if want := []string{fmt.Sprintf("filter-%d", i)}; !slices.Equal(got, want) {
+				if want := []string{fmt.Sprintf("filter-%d", i)}; !slicesEqual(got, want) {
 					errs <- fmt.Errorf("lookup = %q, want %q", got, want)
 					return
 				}

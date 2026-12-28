@@ -20,7 +20,6 @@ import (
 	"io"
 	"net"
 	"runtime"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -1222,8 +1221,8 @@ func (c *Config) cipherSuites(aesGCMPreferred bool) []uint16 {
 		cipherSuites = defaultCipherSuites(aesGCMPreferred)
 	} else {
 		cipherSuites = supportedCipherSuites(aesGCMPreferred)
-		cipherSuites = slices.DeleteFunc(cipherSuites, func(id uint16) bool {
-			return !slices.Contains(c.CipherSuites, id)
+		cipherSuites = slicesDeleteFunc(cipherSuites, func(id uint16) bool {
+			return !slicesContains(c.CipherSuites, id)
 		})
 	}
 	return cipherSuites
@@ -1299,7 +1298,7 @@ func supportedVersionsFromMax(maxVersion uint16) []uint16 {
 }
 
 func (c *Config) curvePreferences(version uint16) []CurveID {
-	return slices.DeleteFunc(curvePreferenceOrder(), func(x CurveID) bool {
+	return slicesDeleteFunc(curvePreferenceOrder(), func(x CurveID) bool {
 		return !c.supportsCurve(version, x)
 	})
 }
@@ -1311,11 +1310,11 @@ func (c *Config) supportsCurve(version uint16, x CurveID) bool {
 // curveEnabled checks the configured curves without applying tlskex.
 func (c *Config) curveEnabled(version uint16, x CurveID) bool {
 	if c != nil && len(c.CurvePreferences) != 0 {
-		if !slices.Contains(c.CurvePreferences, x) {
+		if !slicesContains(c.CurvePreferences, x) {
 			return false
 		}
 		// Ignore unimplemented entries in c.CurvePreferences.
-		if !slices.Contains(curvePreferenceOrder(), x) {
+		if !slicesContains(curvePreferenceOrder(), x) {
 			return false
 		}
 	} else {
@@ -1334,7 +1333,7 @@ func (c *Config) curveEnabled(version uint16, x CurveID) bool {
 func (c *Config) mutualVersion(isClient, isQUIC bool, peerVersions []uint16) (uint16, bool) {
 	supportedVersions := c.supportedVersions(isClient, isQUIC)
 	for _, v := range supportedVersions {
-		if slices.Contains(peerVersions, v) {
+		if slicesContains(peerVersions, v) {
 			return v, true
 		}
 	}
@@ -1815,9 +1814,9 @@ func supportedSignatureAlgorithms(minVers, maxVers uint16) []SignatureScheme {
 func enabledSignatureAlgorithms(minVers, maxVers uint16, use sigAlgUse) []SignatureScheme {
 	sigAlgs := defaultSupportedSignatureAlgorithms()
 	if testingOnlySupportedSignatureAlgorithms != nil {
-		sigAlgs = slices.Clone(testingOnlySupportedSignatureAlgorithms)
+		sigAlgs = slicesClone(testingOnlySupportedSignatureAlgorithms)
 	}
-	return slices.DeleteFunc(sigAlgs, func(s SignatureScheme) bool {
+	return slicesDeleteFunc(sigAlgs, func(s SignatureScheme) bool {
 		// In TLS 1.2, ECDSA/SHA-256 can use P-384. In TLS 1.3, the
 		// same codepoint specifically offers P-256.
 		if !authPolicyAllowsSignatureAlgorithm(maxVers, s) {
@@ -1931,7 +1930,7 @@ func advertisedSignatureAlgorithms(minVers, maxVers uint16) (sigAlgs, sigAlgsCer
 }
 
 func isSupportedSignatureAlgorithm(sigAlg SignatureScheme, supportedSignatureAlgorithms []SignatureScheme) bool {
-	return slices.Contains(supportedSignatureAlgorithms, sigAlg)
+	return slicesContains(supportedSignatureAlgorithms, sigAlg)
 }
 
 // CertificateVerificationError is returned when certificate verification fails during the handshake.
@@ -1958,7 +1957,7 @@ func anyValidVerifiedChain(verifiedChains [][]*x509.Certificate, opts x509.Verif
 		if len(chain) == 0 {
 			continue
 		}
-		if slices.ContainsFunc(chain, func(cert *x509.Certificate) bool {
+		if slicesContainsFunc(chain, func(cert *x509.Certificate) bool {
 			return opts.CurrentTime.Before(cert.NotBefore) || opts.CurrentTime.After(cert.NotAfter)
 		}) {
 			continue
@@ -1988,7 +1987,7 @@ func anyValidVerifiedChain(verifiedChains [][]*x509.Certificate, opts x509.Verif
 		// Verify may have found a different path, with certificates not
 		// checked against tlsauth. Only accept the path we checked.
 		for _, path := range paths {
-			if slices.EqualFunc(path, suffix, (*x509.Certificate).Equal) {
+			if slicesEqualFunc(path, suffix, (*x509.Certificate).Equal) {
 				return true
 			}
 		}

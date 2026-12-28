@@ -5,7 +5,6 @@
 package tls
 
 import (
-	"slices"
 	_ "unsafe" // for linkname
 )
 
@@ -48,7 +47,7 @@ func curvePreferenceOrder() []CurveID {
 	if tlsdemote256ecc.Value() == "0" {
 		classical = []CurveID{X25519, CurveP256, CurveP384, CurveP521}
 	}
-	return slices.Concat([]CurveID{
+	return slicesConcat([]CurveID{
 		X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024, MLKEM1024,
 	}, classical)
 }
@@ -79,15 +78,15 @@ func defaultSupportedSignatureAlgorithms() []SignatureScheme {
 
 func supportedCipherSuites(aesGCMPreferred bool) []uint16 {
 	if aesGCMPreferred {
-		return slices.Clone(cipherSuitesPreferenceOrder)
+		return slicesClone(cipherSuitesPreferenceOrder)
 	} else {
-		return slices.Clone(cipherSuitesPreferenceOrderNoAES)
+		return slicesClone(cipherSuitesPreferenceOrderNoAES)
 	}
 }
 
 func defaultCipherSuites(aesGCMPreferred bool) []uint16 {
 	cipherSuites := supportedCipherSuites(aesGCMPreferred)
-	return slices.DeleteFunc(cipherSuites, func(c uint16) bool {
+	return slicesDeleteFunc(cipherSuites, func(c uint16) bool {
 		return disabledCipherSuites[c]
 	})
 }

@@ -26,7 +26,6 @@ import (
 	"net"
 	"os"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -1642,11 +1641,11 @@ func TestCipherSuites(t *testing.T) {
 		}
 
 		if cc.Insecure {
-			if slices.Contains(defaultCipherSuites(false), c.id) {
+			if slicesContains(defaultCipherSuites(false), c.id) {
 				t.Errorf("%#04x: insecure suite in default list", c.id)
 			}
 		} else {
-			if !slices.Contains(defaultCipherSuites(false), c.id) {
+			if !slicesContains(defaultCipherSuites(false), c.id) {
 				t.Errorf("%#04x: secure suite not in default list", c.id)
 			}
 		}
@@ -1786,7 +1785,7 @@ func TestCipherSuites(t *testing.T) {
 			t.Fatalf("two ciphersuites are equal by all criteria: %v and %v", aName, bName)
 			panic("unreachable")
 		}
-		if !slices.IsSortedFunc(prefOrder, isBetter) {
+		if !slicesIsSortedFunc(prefOrder, isBetter) {
 			t.Error("preference order is not sorted according to the rules")
 		}
 	}
@@ -2269,7 +2268,7 @@ func TestHandshakeMLKEM(t *testing.T) {
 			}
 			serverConfig.GetConfigForClient = func(hello *ClientHelloInfo) (*Config, error) {
 				expectClient := test.expectClient
-				if !slices.Equal(hello.SupportedCurves, expectClient) {
+				if !slicesEqual(hello.SupportedCurves, expectClient) {
 					t.Errorf("got client curves %v, expected %v", hello.SupportedCurves, expectClient)
 				}
 				return nil, nil
@@ -2379,16 +2378,16 @@ func TestAdvertisedSignatureAlgorithms(t *testing.T) {
 		// messages, and PKCS#1 v1.5 even if only TLS 1.3 is enabled, since
 		// crypto/x509 supports it.
 		handshake := supportedSignatureAlgorithms(minVers, maxVers)
-		want := slices.DeleteFunc(defaultSupportedSignatureAlgorithms(), func(s SignatureScheme) bool {
-			return !slices.Contains(handshake, s) && !slices.Contains(pkcs1, s)
+		want := slicesDeleteFunc(defaultSupportedSignatureAlgorithms(), func(s SignatureScheme) bool {
+			return !slicesContains(handshake, s) && !slicesContains(pkcs1, s)
 		})
-		if !slices.Equal(sigAlgs, want) {
+		if !slicesEqual(sigAlgs, want) {
 			t.Errorf("signature_algorithms = %v, want %v", sigAlgs, want)
 		}
 
 		// SHA-1 is never advertised if only TLS 1.3 is enabled.
 		for _, s := range sha1 {
-			if minVers >= VersionTLS13 && slices.Contains(sigAlgs, s) {
+			if minVers >= VersionTLS13 && slicesContains(sigAlgs, s) {
 				t.Errorf("signature_algorithms = %v, want %v omitted", sigAlgs, s)
 			}
 		}
@@ -2397,7 +2396,7 @@ func TestAdvertisedSignatureAlgorithms(t *testing.T) {
 		// an algorithm it can use in TLS 1.3 handshake messages before it
 		// reaches PKCS#1 v1.5.
 		for _, s := range pss {
-			if slices.Index(sigAlgs, s) > slices.Index(sigAlgs, pkcs1[0]) {
+			if slicesIndex(sigAlgs, s) > slicesIndex(sigAlgs, pkcs1[0]) {
 				t.Errorf("%v is after %v in signature_algorithms %v", s, pkcs1[0], sigAlgs)
 			}
 		}
@@ -2407,10 +2406,10 @@ func TestAdvertisedSignatureAlgorithms(t *testing.T) {
 	// GODEBUG=tlssigalgscert=1.
 	checkLegacy := func(t *testing.T, minVers, maxVers uint16) {
 		sigAlgs, sigAlgsCert := advertisedSignatureAlgorithms(minVers, maxVers)
-		if want := supportedSignatureAlgorithms(minVers, maxVers); !slices.Equal(sigAlgs, want) {
+		if want := supportedSignatureAlgorithms(minVers, maxVers); !slicesEqual(sigAlgs, want) {
 			t.Errorf("signature_algorithms = %v, want %v", sigAlgs, want)
 		}
-		if !slices.Equal(sigAlgsCert, legacyCert) {
+		if !slicesEqual(sigAlgsCert, legacyCert) {
 			t.Errorf("signature_algorithms_cert = %v, want %v", sigAlgsCert, legacyCert)
 		}
 	}
@@ -2427,13 +2426,13 @@ func TestAdvertisedSignatureAlgorithms(t *testing.T) {
 			}
 
 			sigAlgs, sigAlgsCert := clientHello(t)
-			if want, _ := advertisedSignatureAlgorithms(VersionTLS13, VersionTLS13); !slices.Equal(sigAlgs, want) {
+			if want, _ := advertisedSignatureAlgorithms(VersionTLS13, VersionTLS13); !slicesEqual(sigAlgs, want) {
 				t.Errorf("ClientHello signature_algorithms = %v, want %v", sigAlgs, want)
 			}
 			if sigAlgsCert != nil {
 				t.Errorf("ClientHello signature_algorithms_cert = %v, want it omitted", sigAlgsCert)
 			}
-			if sigAlgs := certificateRequest(t); !slices.Contains(sigAlgs, PKCS1WithSHA256) {
+			if sigAlgs := certificateRequest(t); !slicesContains(sigAlgs, PKCS1WithSHA256) {
 				t.Errorf("CertificateRequest signature_algorithms = %v, want PKCS#1 v1.5 included", sigAlgs)
 			}
 		})
@@ -2448,13 +2447,13 @@ func TestAdvertisedSignatureAlgorithms(t *testing.T) {
 		}
 
 		sigAlgs, sigAlgsCert := clientHello(t)
-		if slices.Contains(sigAlgs, PKCS1WithSHA256) {
+		if slicesContains(sigAlgs, PKCS1WithSHA256) {
 			t.Errorf("ClientHello signature_algorithms = %v, want PKCS#1 v1.5 omitted", sigAlgs)
 		}
-		if !slices.Equal(sigAlgsCert, legacyCert) {
+		if !slicesEqual(sigAlgsCert, legacyCert) {
 			t.Errorf("ClientHello signature_algorithms_cert = %v, want %v", sigAlgsCert, legacyCert)
 		}
-		if sigAlgs := certificateRequest(t); slices.Contains(sigAlgs, PKCS1WithSHA256) {
+		if sigAlgs := certificateRequest(t); slicesContains(sigAlgs, PKCS1WithSHA256) {
 			t.Errorf("CertificateRequest signature_algorithms = %v, want PKCS#1 v1.5 omitted", sigAlgs)
 		}
 	})
@@ -2472,10 +2471,10 @@ func TestSupportedSignatureAlgorithmsMLDSAGating(t *testing.T) {
 		fullRange := supportedSignatureAlgorithms(VersionTLS10, VersionTLS13)
 		fullRangeCert := enabledSignatureAlgorithms(VersionTLS10, VersionTLS13, sigAlgCertificate)
 		for _, s := range mldsaSchemes {
-			if slices.Contains(fullRange, s) {
+			if slicesContains(fullRange, s) {
 				t.Errorf("supportedSignatureAlgorithms contains %v under FIPS 140-3 v1.0.0", s)
 			}
-			if slices.Contains(fullRangeCert, s) {
+			if slicesContains(fullRangeCert, s) {
 				t.Errorf("certificate signature algorithms contain %v under FIPS 140-3 v1.0.0", s)
 			}
 		}
@@ -2485,20 +2484,20 @@ func TestSupportedSignatureAlgorithmsMLDSAGating(t *testing.T) {
 	tls12Only := supportedSignatureAlgorithms(VersionTLS12, VersionTLS12)
 	tls12OnlyCert := enabledSignatureAlgorithms(VersionTLS12, VersionTLS12, sigAlgCertificate)
 	for _, s := range mldsaSchemes {
-		if slices.Contains(tls12Only, s) {
+		if slicesContains(tls12Only, s) {
 			t.Errorf("supportedSignatureAlgorithms(TLS12, TLS12) contains %v; ML-DSA must not be advertised in TLS 1.2", s)
 		}
-		if slices.Contains(tls12OnlyCert, s) {
+		if slicesContains(tls12OnlyCert, s) {
 			t.Errorf("TLS 1.2 certificate signature algorithms contain %v; ML-DSA must not be advertised in TLS 1.2", s)
 		}
 	}
 	tls13Only := supportedSignatureAlgorithms(VersionTLS13, VersionTLS13)
 	tls13OnlyCert := enabledSignatureAlgorithms(VersionTLS13, VersionTLS13, sigAlgCertificate)
 	for _, s := range mldsaSchemes {
-		if !slices.Contains(tls13Only, s) {
+		if !slicesContains(tls13Only, s) {
 			t.Errorf("supportedSignatureAlgorithms(TLS13, TLS13) is missing %v", s)
 		}
-		if !slices.Contains(tls13OnlyCert, s) {
+		if !slicesContains(tls13OnlyCert, s) {
 			t.Errorf("TLS 1.3 certificate signature algorithms are missing %v", s)
 		}
 	}
@@ -3158,11 +3157,11 @@ func testLocalCertificate(t *testing.T, version uint16, callback bool) {
 		t.Fatalf("unexpected failure: %s", err)
 	}
 
-	if !slices.EqualFunc(ss.LocalCertificate, serverCert.Certificate, bytes.Equal) {
+	if !slicesEqualFunc(ss.LocalCertificate, serverCert.Certificate, bytes.Equal) {
 		t.Errorf("unexpected server local certificate: %x, want %x", ss.LocalCertificate, serverCert.Certificate)
 	}
 
-	if !slices.EqualFunc(cs.LocalCertificate, clientCert.Certificate, bytes.Equal) {
+	if !slicesEqualFunc(cs.LocalCertificate, clientCert.Certificate, bytes.Equal) {
 		t.Errorf("unexpected client local certificate: %x, want %x", cs.LocalCertificate, clientCert.Certificate)
 	}
 }

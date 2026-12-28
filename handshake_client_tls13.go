@@ -13,7 +13,6 @@ import (
 	"crypto/subtle"
 	"errors"
 	"hash"
-	"slices"
 	"time"
 
 	"github.com/metacubex/hkdf"
@@ -327,7 +326,7 @@ func (hs *clientHandshakeStateTLS13) processHelloRetryRequest() error {
 	// a group we advertised but did not send a key share for, and send a key
 	// share for it this time.
 	if curveID := hs.serverHello.selectedGroup; curveID != 0 {
-		if !slices.Contains(hello.supportedCurves, curveID) {
+		if !slicesContains(hello.supportedCurves, curveID) {
 			c.sendAlert(alertIllegalParameter)
 			return errors.New("tls: server selected unsupported group")
 		}

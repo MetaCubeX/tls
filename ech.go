@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io"
 	"net/netip"
-	"slices"
 	"strings"
 
 	"github.com/metacubex/cryptobyte"
@@ -627,7 +626,7 @@ func (c *Conn) processECHClientHello(outer *clientHelloMsg, echKeys []EncryptedC
 		}
 		// RFC 9849, Section 7.1 requires trying the next config if the
 		// offered cipher suite is not supported by this config.
-		if !slices.Contains(config.SymmetricCipherSuite, echCiphersuite) {
+		if !slicesContains(config.SymmetricCipherSuite, echCiphersuite) {
 			continue
 		}
 		kem, err := hpke.NewKEM(config.KemID)

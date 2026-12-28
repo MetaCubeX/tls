@@ -17,7 +17,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"testing"
 	"time"
 
@@ -374,7 +373,7 @@ func TestUPKIRevocationDirectories(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			got := upkiRevocationDirectories(test.goos, test.userCache, test.programData)
-			if !slices.Equal(got, test.want) {
+			if !slicesEqual(got, test.want) {
 				t.Errorf("upkiRevocationDirectories = %q, want %q", got, test.want)
 			}
 		})
@@ -550,7 +549,7 @@ func TestUPKIRevocationHandshake(t *testing.T) {
 		if clientErr != nil || serverErr != nil {
 			t.Fatalf("handshake errors: client=%v server=%v", clientErr, serverErr)
 		}
-		if want := []string{"VerifyPeerCertificate", "VerifyConnection"}; !slices.Equal(callbacks, want) {
+		if want := []string{"VerifyPeerCertificate", "VerifyConnection"}; !slicesEqual(callbacks, want) {
 			t.Errorf("callbacks = %v, want %v", callbacks, want)
 		}
 	})
