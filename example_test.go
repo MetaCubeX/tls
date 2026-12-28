@@ -5,13 +5,14 @@
 package tls_test
 
 import (
-	"crypto/tls"
-	"crypto/x509"
 	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"time"
+
+	"github.com/metacubex/tls"
+	"github.com/metacubex/x509"
 )
 
 func ExampleDial() {
@@ -70,20 +71,23 @@ func ExampleConfig_keyLogWriter() {
 	server.StartTLS()
 	defer server.Close()
 
+	root, err := x509.ParseCertificate(server.Certificate().Raw)
+	if err != nil {
+		log.Fatal(err)
+	}
 	pool := x509.NewCertPool()
-	pool.AddCert(server.Certificate())
+	pool.AddCert(root)
 
 	// Typically the log would go to an open file:
 	// w, err := os.OpenFile("tls-secrets.txt", os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
 	w := os.Stdout
 
+	dialer := &tls.Dialer{Config: &tls.Config{
+		KeyLogWriter: w,
+		RootCAs:      pool,
+	}}
 	client := &http.Client{
-		Transport: &http.Transport{
-			TLSClientConfig: &tls.Config{
-				KeyLogWriter: w,
-				RootCAs:      pool,
-			},
-		},
+		Transport: &http.Transport{DialTLSContext: dialer.DialContext},
 	}
 	resp, err := client.Get(server.URL)
 	if err != nil {
@@ -160,12 +164,17 @@ EKTcWGekdmdDPsHloRNtsiCa697B2O9IFA==
 		log.Fatal(err)
 	}
 	cfg := &tls.Config{Certificates: []tls.Certificate{cert}}
+	listener, err := tls.Listen("tcp", ":8443", cfg)
+	if err != nil {
+		log.Fatal(err)
+	}
+	// net/http treats this listener as a stream of plain connections,
+	// so Request.TLS will be nil even though the transport uses TLS.
 	srv := &http.Server{
-		TLSConfig:    cfg,
 		ReadTimeout:  time.Minute,
 		WriteTimeout: time.Minute,
 	}
-	log.Fatal(srv.ListenAndServeTLS("", ""))
+	log.Fatal(srv.Serve(listener))
 }
 
 func ExampleConfig_verifyConnection() {
