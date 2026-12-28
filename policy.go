@@ -10,7 +10,6 @@ import (
 	"crypto/elliptic"
 	"crypto/rsa"
 	"fmt"
-	"internal/godebug"
 
 	"github.com/metacubex/mldsa"
 	"github.com/metacubex/x509"
@@ -24,7 +23,7 @@ var (
 )
 
 func policySetting(name, defaultValue string) string {
-	switch v := godebug.New(name).Value(); v {
+	switch v := godebugSetting(name).Value(); v {
 	case "":
 		return defaultValue
 	case "all", "no256ecc":

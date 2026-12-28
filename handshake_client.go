@@ -15,7 +15,6 @@ import (
 	"errors"
 	"fmt"
 	"hash"
-	"internal/godebug"
 	"io"
 	"net"
 	"slices"
@@ -195,9 +194,7 @@ func (c *Conn) makeClientHello() (*clientHelloMsg, map[CurveID]*keySharePrivateK
 		// Without a real ECHConfigList, attach a GREASE'd ECH extension so the
 		// outer ClientHello is indistinguishable from one carrying real ECH.
 		// See RFC 9849, Section 6.2. Skipped if GODEBUG=tlsechgrease=0.
-		if tlsechgrease.Value() == "0" {
-			tlsechgrease.IncNonDefault()
-		} else {
+		if tlsechgrease.Value() != "0" {
 			hello.encryptedClientHello, err = newGreaseECHExtension(config.rand(), hello)
 			if err != nil {
 				return nil, nil, nil, err
@@ -855,10 +852,6 @@ func (hs *clientHandshakeState) doFullHandshake() error {
 			}
 			certVerify.hasSignatureAlgorithm = true
 			certVerify.signatureAlgorithm = signatureAlgorithm
-			if sigHash == crypto.SHA1 {
-				tlssha1.Value() // ensure godebug is initialized
-				tlssha1.IncNonDefault()
-			}
 			if hs.finishedHash.buffer == nil {
 				c.sendAlert(alertInternalError)
 				return errors.New("tls: internal error: did not keep handshake transcript for TLS 1.2")
@@ -1137,14 +1130,11 @@ func (hs *clientHandshakeState) sendFinished(out []byte) error {
 // to verify the signatures of during a TLS handshake.
 const defaultMaxRSAKeySize = 8192
 
-var tlsmaxrsasize = godebug.New("tlsmaxrsasize")
+var tlsmaxrsasize = godebugSetting("tlsmaxrsasize")
 
 func checkKeySize(n int) (max int, ok bool) {
 	if v := tlsmaxrsasize.Value(); v != "" {
 		if max, err := strconv.Atoi(v); err == nil {
-			if (n <= max) != (n <= defaultMaxRSAKeySize) {
-				tlsmaxrsasize.IncNonDefault()
-			}
 			return max, n <= max
 		}
 	}

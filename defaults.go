@@ -5,7 +5,6 @@
 package tls
 
 import (
-	"internal/godebug"
 	"slices"
 	_ "unsafe" // for linkname
 )
@@ -14,19 +13,19 @@ import (
 // them to apply local policies.
 
 // tlsmlkem=0 restores the pre-Go 1.24 default key exchanges.
-var tlsmlkem = godebug.New("tlsmlkem")
+var tlsmlkem = godebugSetting("tlsmlkem")
 
 // With tlsdemote256ecc=0, X25519 and P-256 precede P-384 and P-521, and
 // the default client sends an initial X25519 key share.
-var tlsdemote256ecc = godebug.New("tlsdemote256ecc")
+var tlsdemote256ecc = godebugSetting("tlsdemote256ecc")
 
 // tlssecpmlkem=0 restores the pre-Go 1.26 default key exchanges.
-var tlssecpmlkem = godebug.New("tlssecpmlkem")
+var tlssecpmlkem = godebugSetting("tlssecpmlkem")
 
 // tlsechgrease=0 disables sending a GREASE'd encrypted_client_hello extension
 // on outer ClientHellos when no ECHConfigList is configured, restoring the
 // pre-Go 1.28 behavior. See RFC 9849, Section 6.2.
-var tlsechgrease = godebug.New("tlsechgrease")
+var tlsechgrease = godebugSetting("tlsechgrease")
 
 // defaultCurveEnabled returns whether the key exchange c is enabled by default.
 func defaultCurveEnabled(c CurveID) bool {

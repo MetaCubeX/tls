@@ -17,7 +17,6 @@ import (
 	"crypto/sha512"
 	"errors"
 	"fmt"
-	"internal/godebug"
 	"io"
 	"net"
 	"runtime"
@@ -1847,7 +1846,7 @@ const (
 	sigAlgLegacyCertificate
 )
 
-var tlssha1 = godebug.New("tlssha1")
+var tlssha1 = godebugSetting("tlssha1")
 
 func isDisabledSignatureAlgorithm(version uint16, s SignatureScheme, use sigAlgUse) bool {
 	if !authPolicyAllowsSignatureAlgorithm(version, s) {
@@ -1910,7 +1909,7 @@ func isDisabledSignatureAlgorithm(version uint16, s SignatureScheme, use sigAlgU
 
 // tlssigalgscert=1 restores the pre-Go 1.28 behavior of sending a separate
 // signature_algorithms_cert extension.
-var tlssigalgscert = godebug.New("tlssigalgscert")
+var tlssigalgscert = godebugSetting("tlssigalgscert")
 
 // advertisedSignatureAlgorithms returns the contents of the
 // signature_algorithms and signature_algorithms_cert extensions to send in a
@@ -1918,7 +1917,6 @@ var tlssigalgscert = godebug.New("tlssigalgscert")
 // sigAlgsCert is nil, the signature_algorithms_cert extension is not sent.
 func advertisedSignatureAlgorithms(minVers, maxVers uint16) (sigAlgs, sigAlgsCert []SignatureScheme) {
 	if tlssigalgscert.Value() == "1" {
-		tlssigalgscert.IncNonDefault()
 		return enabledSignatureAlgorithms(minVers, maxVers, sigAlgHandshake),
 			enabledSignatureAlgorithms(minVers, maxVers, sigAlgLegacyCertificate)
 	}
