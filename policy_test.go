@@ -12,7 +12,6 @@ import (
 	"crypto/elliptic"
 	"crypto/internal/cryptotest"
 	"crypto/rand"
-	"crypto/x509"
 	"crypto/x509/pkix"
 	"fmt"
 	"internal/testenv"
@@ -26,6 +25,7 @@ import (
 
 	"github.com/metacubex/cryptobyte"
 	"github.com/metacubex/hpke"
+	"github.com/metacubex/x509"
 )
 
 func setPolicy(t *testing.T, kex, auth string) {

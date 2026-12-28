@@ -14,3 +14,5 @@ github.com/metacubex/mlkem v0.1.1 h1:mSLdEtUsh5Fmct5mw1vEuaj4amCu69UDlIEPBZ8XjB8
 github.com/metacubex/mlkem v0.1.1/go.mod h1:IYjQJT5UX//B9f0GwEbwCULZSyg0nbQRo5Z1vJds45w=
 github.com/metacubex/sha3 v0.1.0 h1:rw6V8iLp8hUrOiRufIbRIAAaIMoAjmekqcb859plrlE=
 github.com/metacubex/sha3 v0.1.0/go.mod h1:J+l6VdS2s1sK8N3XKF5Lw+SPTxC6F2OfmPtktAK0aSw=
+github.com/metacubex/x509 v0.1.2 h1:xXoOP9X68F11hOIvoAMUHYPvUg79acIwBMw7bobFfeg=
+github.com/metacubex/x509 v0.1.2/go.mod h1:Ot84f9mNWqzjIxcZeiVIjYlzQTj7MC3qjyf0pG+tkAo=

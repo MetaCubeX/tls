@@ -6,7 +6,6 @@ package tls
 
 import (
 	"crypto/sha256"
-	"crypto/x509"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/metacubex/cryptobyte"
 	"github.com/metacubex/cryptobyte/asn1"
+	"github.com/metacubex/x509"
 )
 
 // upkiResult is the aggregate result of checking a leaf certificate across all

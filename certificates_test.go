@@ -7,10 +7,10 @@ import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/rsa"
-	"crypto/x509"
 	"encoding/pem"
 
 	"github.com/metacubex/mldsa"
+	"github.com/metacubex/x509"
 )
 
 var (

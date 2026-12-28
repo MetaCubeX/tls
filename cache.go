@@ -5,10 +5,11 @@
 package tls
 
 import (
-	"crypto/x509"
 	"runtime"
 	"sync"
 	"weak"
+
+	"github.com/metacubex/x509"
 )
 
 // weakCertCache provides a cache of *x509.Certificates, allowing multiple

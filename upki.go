@@ -5,13 +5,14 @@
 package tls
 
 import (
-	"crypto/x509"
 	"errors"
 	"fmt"
 	"internal/godebug"
 	"os"
 	"path/filepath"
 	"runtime"
+
+	"github.com/metacubex/x509"
 )
 
 // tlsupki is a GODEBUG setting that can be set to 0 to disable UPKI

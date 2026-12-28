@@ -13,7 +13,6 @@ import (
 	"crypto/elliptic"
 	"crypto/internal/cryptotest"
 	"crypto/rand"
-	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/asn1"
 	"encoding/json"
@@ -34,6 +33,7 @@ import (
 
 	"github.com/metacubex/cryptobyte"
 	"github.com/metacubex/mldsa"
+	"github.com/metacubex/x509"
 )
 
 var testTime = func() time.Time { return time.Unix(1476984729, 0) }

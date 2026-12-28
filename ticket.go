@@ -10,11 +10,11 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"crypto/subtle"
-	"crypto/x509"
 	"errors"
 	"io"
 
 	"github.com/metacubex/cryptobyte"
+	"github.com/metacubex/x509"
 )
 
 // A SessionState is a resumable session.

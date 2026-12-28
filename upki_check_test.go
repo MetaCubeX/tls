@@ -10,7 +10,6 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/binary"
 	"errors"
@@ -22,6 +21,7 @@ import (
 	"time"
 
 	"github.com/metacubex/cryptobyte"
+	"github.com/metacubex/x509"
 )
 
 const (

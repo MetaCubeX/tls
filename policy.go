@@ -9,11 +9,11 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rsa"
-	"crypto/x509"
 	"fmt"
 	"internal/godebug"
 
 	"github.com/metacubex/mldsa"
+	"github.com/metacubex/x509"
 )
 
 // tlskex and tlsauth restrict the key exchanges and the authentication

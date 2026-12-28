@@ -14,7 +14,6 @@ import (
 	icryptotest "crypto/internal/cryptotest"
 	"crypto/rand"
 	"crypto/rsa"
-	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"flag"
@@ -29,6 +28,7 @@ import (
 	"time"
 
 	"github.com/metacubex/mldsa"
+	"github.com/metacubex/x509"
 )
 
 var generate = flag.Bool("generate", false, "regenerate certificates_test.go")
@@ -399,7 +399,7 @@ import (
 	"crypto/ed25519"
 	"github.com/metacubex/mldsa"
 	"crypto/rsa"
-	"crypto/x509"
+	"github.com/metacubex/x509"
 	"encoding/pem"
 )
 
