@@ -119,7 +119,7 @@ func TestPolicySignatureAlgorithms(t *testing.T) {
 	// SHA-1 is left to the tlssha1 GODEBUG setting.
 	t.Setenv("GODEBUG", "tlssha1=1")
 	sha1 := []SignatureScheme{PKCS1WithSHA1, ECDSAWithSHA1}
-	if got := supportedSignatureAlgorithms(VersionTLS12, VersionTLS12); !slicesEqual(got[max(len(got)-2, 0):], sha1) {
+	if got := supportedSignatureAlgorithms(VersionTLS12, VersionTLS12); len(got) < 2 || !slicesEqual(got[len(got)-2:], sha1) {
 		t.Errorf("got signature algorithms %v with tlssha1=1, want them to end with %v", got, sha1)
 	}
 }

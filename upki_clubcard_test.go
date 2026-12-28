@@ -403,7 +403,9 @@ func TestUPKIFilterContains(t *testing.T) {
 			t.Error("query rejected inside the block window was accepted")
 		}
 
-		clear(x[0])
+		for i := range x[0] {
+			x[0][i] = 0
+		}
 		upkiSetFilterRowBit(x, 0, 2)
 		if !f.contains(meta, hash, nil) {
 			t.Error("bit outside the block window affected the query")
@@ -473,7 +475,9 @@ func TestUPKIFilterContains(t *testing.T) {
 			t.Error("query rejected at the row selected by t was accepted")
 		}
 
-		clear(x[0])
+		for i := range x[0] {
+			x[0][i] = 0
+		}
 		upkiSetFilterRowBit(x, 0, lowLimbRow+2)
 		if !f.contains(meta, hash, nil) {
 			t.Error("bit at the row selected by the low limb affected the query")
@@ -497,7 +501,9 @@ func TestUPKIFilterContains(t *testing.T) {
 			t.Error("query rejected at the exact row selected by t was accepted")
 		}
 
-		clear(y)
+		for i := range y {
+			y[i] = 0
+		}
 		upkiSetFilterRowBit([][]uint64{y}, 0, lowLimbRow+2)
 		if !f.contains(meta, hash, nil) {
 			t.Error("bit at the exact row selected by the low limb affected the query")

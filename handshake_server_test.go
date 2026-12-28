@@ -1404,7 +1404,7 @@ func TestHandshakeServerEd25519(t *testing.T) {
 type zeroSource struct{}
 
 func (zeroSource) Read(b []byte) (n int, err error) {
-	clear(b)
+	clearSlice(b)
 	return len(b), nil
 }
 
@@ -1660,7 +1660,7 @@ var getConfigForClientTests = []struct {
 		},
 		func(clientHello *ClientHelloInfo) (*Config, error) {
 			config := testConfigServer()
-			clear(config.SessionTicketKey[:])
+			config.SessionTicketKey = [32]byte{}
 			config.sessionTicketKeys = nil
 			return config, nil
 		},
@@ -2257,7 +2257,11 @@ func testHandshakeChainExpiryResumption(t *testing.T, version uint16) {
 			testResume(t, serverConfig, clientConfig, false)
 			testResume(t, serverConfig, clientConfig, true)
 
-			expiredNow := time.Unix(0, min(leafNotAfter.UnixNano(), rootNotAfter.UnixNano())).Add(time.Minute)
+			firstExpiry := leafNotAfter
+			if rootNotAfter.Before(firstExpiry) {
+				firstExpiry = rootNotAfter
+			}
+			expiredNow := firstExpiry.Add(time.Minute)
 
 			freshLeafDER, expiredLeafDER, freshRoot := createChain(expiredNow.Add(time.Hour), expiredNow.Add(time.Hour))
 			clientConfig.Certificates = []Certificate{{

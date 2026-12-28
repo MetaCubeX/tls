@@ -528,7 +528,10 @@ func (f *upkiFilter) contains(meta *upkiBlockMeta, a [32]byte, serial []byte) bo
 	// CRLiteQuery::as_query reduces modulo max(1, m)). The builder never
 	// emits a block with hModulus != 0 and gModulus == 0, so this only
 	// keeps the two paths identical for every input.
-	gRow := meta.gOffset + (t % max(1, meta.gModulus))
+	gRow := meta.gOffset
+	if meta.gModulus != 0 {
+		gRow += t % meta.gModulus
+	}
 	if !upkiBitsXorIsZero(f.y, gRow, aLimbs) {
 		return meta.inverted
 	}
@@ -593,7 +596,7 @@ func upkiBitsXorIsZero(column []uint64, rowOffset uint64, coef [upkiRibbonWidth]
 	shift := rowOffset % 64
 
 	var r uint64
-	for i := limb; i < min(uint64(len(column)), limb+upkiRibbonWidth); i++ {
+	for i := limb; i < uint64(len(column)) && i < limb+upkiRibbonWidth; i++ {
 		tmp := column[i] >> shift
 		if shift != 0 && i+1 < uint64(len(column)) {
 			tmp |= column[i+1] << (64 - shift)
