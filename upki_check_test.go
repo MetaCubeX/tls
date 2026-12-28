@@ -120,6 +120,7 @@ func TestUPKICheck(t *testing.T) {
 		},
 	}
 	for _, test := range tests {
+		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			filters := map[string][]byte{}
@@ -214,6 +215,7 @@ func TestUPKICheckAggregatesFilters(t *testing.T) {
 		},
 	}
 	for _, test := range tests {
+		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			dir, indexFile := upkiWriteTestCache(t, upkiEncodeTestIndex(test.index), test.filters)
@@ -274,6 +276,7 @@ func TestUPKICheckInconsistentIndex(t *testing.T) {
 		},
 	}
 	for _, test := range tests {
+		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			dir, indexFile := upkiWriteTestCache(t, upkiEncodeTestIndex(test.index), test.filters)
@@ -336,6 +339,7 @@ func TestUPKICheckAggregatesChains(t *testing.T) {
 		{filename: "revoked.filter", coverage: []upkiTestIndexCoverage{indexCoverage}},
 	})
 	for _, test := range tests {
+		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			dir, indexFile := upkiWriteTestCache(t, index, test.filters)
@@ -474,6 +478,7 @@ func TestUPKIExtractSCTs(t *testing.T) {
 		},
 	}
 	for _, test := range tests {
+		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
@@ -544,6 +549,7 @@ func TestUPKIExtractSCTsMalformed(t *testing.T) {
 		},
 	}
 	for _, test := range tests {
+		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
@@ -577,6 +583,7 @@ func TestUPKIRawSerial(t *testing.T) {
 		},
 	}
 	for _, test := range tests {
+		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
@@ -610,6 +617,7 @@ func TestUPKIRawSerialMalformed(t *testing.T) {
 		},
 	}
 	for _, test := range tests {
+		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 

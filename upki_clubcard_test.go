@@ -132,6 +132,7 @@ func TestUPKIParseFilter(t *testing.T) {
 		},
 	}
 	for _, test := range tests {
+		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			if got := parsed.contains(&test.key, test.scts); got != test.want {
@@ -250,6 +251,7 @@ func TestUPKIParseFilterMalformed(t *testing.T) {
 		{"truncated exact column", valid[:len(valid)-1], upkiErrDeserialize},
 	}
 	for _, test := range tests {
+		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			if _, err := upkiParseFilter(test.data); !errors.Is(err, test.want) {
@@ -529,6 +531,7 @@ func TestUPKIBitsXorIsZero(t *testing.T) {
 		{"past end", []uint64{^uint64(0)}, 64, [upkiRibbonWidth]uint64{^uint64(0)}, true},
 	}
 	for _, test := range tests {
+		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			if got := upkiBitsXorIsZero(test.column, test.offset, test.coef); got != test.want {

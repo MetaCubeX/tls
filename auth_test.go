@@ -52,6 +52,7 @@ func TestSignatureSelection(t *testing.T) {
 	}
 
 	for testNo, test := range tests {
+		test := test
 		t.Run(strconv.Itoa(testNo), func(t *testing.T) {
 			if test.godebug != "" {
 				setGODEBUG(t, test.godebug)

@@ -54,6 +54,7 @@ func TestUPKIIndexLookup(t *testing.T) {
 		{name: "above interval", log: logB, time: secondIntervalHigh + 1},
 	}
 	for _, test := range tests {
+		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			got, err := idx.lookup(test.log, test.time)
@@ -118,6 +119,7 @@ func TestUPKIIndexMalformedEntry(t *testing.T) {
 		{"matching entry", oneEntry},
 		{"nonmatching entry", twoEntries},
 	} {
+		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			idx := upkiOpenTestIndex(t, test.data)
@@ -203,12 +205,14 @@ func TestUPKIIndexFilenameValidation(t *testing.T) {
 		"high\xff.filter",
 	}
 	for _, name := range good {
+		name := name
 		t.Run("accept "+name, func(t *testing.T) {
 			t.Parallel()
 			upkiOpenTestIndex(t, upkiEncodeTestIndex([]upkiTestIndexFilter{{filename: name}}))
 		})
 	}
 	for _, name := range bad {
+		name := name
 		t.Run(fmt.Sprintf("reject %q", name), func(t *testing.T) {
 			t.Parallel()
 			_, err := upkiNewTestIndex(t, upkiEncodeTestIndex([]upkiTestIndexFilter{{filename: name}}))
@@ -268,6 +272,7 @@ func TestUPKIIndexMalformed(t *testing.T) {
 		{"overlapping entry sections", overlappingSections},
 	}
 	for _, test := range tests {
+		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			_, err := upkiNewTestIndex(t, test.data)

@@ -198,6 +198,7 @@ func TestCheckUPKIRevocation(t *testing.T) {
 		},
 	}
 	for _, test := range tests {
+		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			err := test.config.checkUPKIRevocation(test.chains)
@@ -224,6 +225,7 @@ func TestUPKIRevocationInvalidPolicy(t *testing.T) {
 
 	chain := newTLSUPKITestChain(t, tlsUPKITestLeafSerial, nil)
 	for _, field := range []string{"MissingData", "NotCovered", "MissingSCTs"} {
+		field := field
 		t.Run(field, func(t *testing.T) {
 			t.Parallel()
 			config := UPKIRevocationConfig{}
@@ -261,6 +263,7 @@ func TestUPKIPolicyReject(t *testing.T) {
 		{UPKIRevocationPolicy(255), false, false, true},
 	}
 	for _, test := range tests {
+		test := test
 		name := fmt.Sprintf("policy=%d/default=%v", test.policy, test.defaultReject)
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -369,6 +372,7 @@ func TestUPKIRevocationDirectories(t *testing.T) {
 		},
 	}
 	for _, test := range tests {
+		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			got := upkiRevocationDirectories(test.goos, test.userCache, test.programData)
@@ -598,6 +602,7 @@ func TestUPKIRevocationDoesNotCheckClientCertificates(t *testing.T) {
 // prevents resumption and causes a full handshake with the replacement chain.
 func TestUPKIRevocationResumption(t *testing.T) {
 	for _, version := range []uint16{VersionTLS12, VersionTLS13} {
+		version := version
 		t.Run(VersionName(version), func(t *testing.T) {
 			t.Parallel()
 

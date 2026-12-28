@@ -1914,6 +1914,7 @@ func testVerifyCertificates(t *testing.T, version uint16) {
 	}
 
 	for _, test := range tests {
+		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
@@ -2258,6 +2259,7 @@ func TestHandshakeMLKEM(t *testing.T) {
 	baseServerConfig := testConfigServer()
 	baseClientConfig := testConfigClient()
 	for _, test := range tests {
+		test := test
 		t.Run(test.name, func(t *testing.T) {
 			if test.preparation != nil {
 				test.preparation(t)
@@ -2515,6 +2517,7 @@ func TestHandshakeMLDSA(t *testing.T) {
 		{"MLDSA65", testMLDSA65Cert, testClientMLDSA65Cert},
 		{"MLDSA87", testMLDSA87Cert, testClientMLDSA87Cert},
 	} {
+		tt := tt
 		t.Run(tt.name+"/ServerAuth", func(t *testing.T) {
 			t.Parallel()
 			serverConfig := testConfigServer()
@@ -2598,6 +2601,7 @@ func TestHandshakeMLDSA(t *testing.T) {
 			}
 		})
 		for _, v := range []uint16{VersionTLS10, VersionTLS12} {
+			v := v
 			name := tt.name + "/RejectedVersion/" + VersionName(v)
 			t.Run(name+"/Server", func(t *testing.T) {
 				if v == VersionTLS10 {
