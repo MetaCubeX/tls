@@ -7,10 +7,11 @@ package tls
 import (
 	"crypto"
 	"crypto/internal/cryptotest"
-	"crypto/mldsa"
 	"internal/testenv"
 	"strconv"
 	"testing"
+
+	"github.com/metacubex/mldsa"
 )
 
 func TestSignatureSelection(t *testing.T) {

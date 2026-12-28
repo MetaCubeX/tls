@@ -12,7 +12,6 @@ import (
 	"crypto/ed25519"
 	"crypto/elliptic"
 	icryptotest "crypto/internal/cryptotest"
-	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
@@ -28,6 +27,8 @@ import (
 	"testing"
 	"testing/cryptotest"
 	"time"
+
+	"github.com/metacubex/mldsa"
 )
 
 var generate = flag.Bool("generate", false, "regenerate certificates_test.go")
@@ -396,7 +397,7 @@ package tls
 import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
-	"crypto/mldsa"
+	"github.com/metacubex/mldsa"
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/pem"

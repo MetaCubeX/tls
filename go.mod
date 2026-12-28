@@ -8,6 +8,7 @@ require (
 	github.com/metacubex/cryptobyte v0.1.0
 	github.com/metacubex/hkdf v0.1.1
 	github.com/metacubex/hpke v0.1.1
+	github.com/metacubex/mldsa v0.1.2
 	github.com/metacubex/mlkem v0.1.1
 )
 

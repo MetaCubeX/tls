@@ -12,7 +12,6 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/internal/cryptotest"
-	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -34,6 +33,7 @@ import (
 	"time"
 
 	"github.com/metacubex/cryptobyte"
+	"github.com/metacubex/mldsa"
 )
 
 var testTime = func() time.Time { return time.Unix(1476984729, 0) }
