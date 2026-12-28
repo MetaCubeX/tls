@@ -9,7 +9,6 @@ import (
 	"context"
 	"crypto"
 	"crypto/hmac"
-	"crypto/hpke"
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/binary"
@@ -22,6 +21,7 @@ import (
 	"time"
 
 	"github.com/metacubex/hkdf"
+	"github.com/metacubex/hpke"
 )
 
 // maxClientPSKIdentities is the number of client PSK identities the server will

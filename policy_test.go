@@ -10,7 +10,6 @@ import (
 	"crypto/ecdh"
 	"crypto/ecdsa"
 	"crypto/elliptic"
-	"crypto/hpke"
 	"crypto/internal/cryptotest"
 	"crypto/rand"
 	"crypto/x509"
@@ -26,6 +25,7 @@ import (
 	"time"
 
 	"github.com/metacubex/cryptobyte"
+	"github.com/metacubex/hpke"
 )
 
 func setPolicy(t *testing.T, kex, auth string) {

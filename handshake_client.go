@@ -10,7 +10,6 @@ import (
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/ed25519"
-	"crypto/hpke"
 	"crypto/mldsa"
 	"crypto/rsa"
 	"crypto/subtle"
@@ -25,6 +24,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/metacubex/hpke"
 )
 
 type clientHandshakeState struct {

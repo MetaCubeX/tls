@@ -7,7 +7,6 @@ package tls
 import (
 	"bytes"
 	"crypto/ecdh"
-	"crypto/hpke"
 	"errors"
 	"fmt"
 	"io"
@@ -16,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/metacubex/cryptobyte"
+	"github.com/metacubex/hpke"
 )
 
 // echAEADTagLen is the AEAD tag length used to size HPKE ciphertexts in the

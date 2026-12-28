@@ -7,7 +7,6 @@ package tls
 import (
 	"bytes"
 	"crypto/ecdh"
-	"crypto/hpke"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -16,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/metacubex/cryptobyte"
+	"github.com/metacubex/hpke"
 )
 
 func TestDecodeECHConfigLists(t *testing.T) {
