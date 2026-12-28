@@ -334,7 +334,7 @@ func (c *Config) encryptTicket(state []byte, ticketKeys []ticketKey) ([]byte, er
 	macBytes := encrypted[len(encrypted)-sha256.Size:]
 
 	var err error
-	subtle.WithDataIndependentTiming(func() {
+	withDataIndependentTiming(func() {
 		if _, err = io.ReadFull(c.rand(), iv); err != nil {
 			return
 		}
@@ -386,7 +386,7 @@ func (c *Config) decryptTicket(encrypted []byte, ticketKeys []ticketKey) []byte 
 	macBytes := encrypted[len(encrypted)-sha256.Size:]
 
 	var plaintext []byte
-	subtle.WithDataIndependentTiming(func() {
+	withDataIndependentTiming(func() {
 		for _, key := range ticketKeys {
 			mac := hmac.New(sha256.New, key.hmacKey[:])
 			mac.Write(authenticated)

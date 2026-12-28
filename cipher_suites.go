@@ -14,7 +14,6 @@ import (
 	"crypto/sha1"
 	"crypto/sha256"
 	_ "crypto/sha512" // for crypto.SHA384
-	"crypto/subtle"
 	"fmt"
 	"hash"
 	"internal/cpu"
@@ -461,7 +460,7 @@ func (f *prefixNonceAEAD) explicitNonceLen() int { return f.NonceSize() }
 func (f *prefixNonceAEAD) Seal(out, nonce, plaintext, additionalData []byte) []byte {
 	copy(f.nonce[4:], nonce)
 	var ciphertext []byte
-	subtle.WithDataIndependentTiming(func() { ciphertext = f.aead.Seal(out, f.nonce[:], plaintext, additionalData) })
+	withDataIndependentTiming(func() { ciphertext = f.aead.Seal(out, f.nonce[:], plaintext, additionalData) })
 	return ciphertext
 }
 
@@ -469,7 +468,7 @@ func (f *prefixNonceAEAD) Open(out, nonce, ciphertext, additionalData []byte) ([
 	copy(f.nonce[4:], nonce)
 	var plaintext []byte
 	var err error
-	subtle.WithDataIndependentTiming(func() { plaintext, err = f.aead.Open(out, f.nonce[:], ciphertext, additionalData) })
+	withDataIndependentTiming(func() { plaintext, err = f.aead.Open(out, f.nonce[:], ciphertext, additionalData) })
 	return plaintext, err
 }
 
@@ -489,7 +488,7 @@ func (f *xorNonceAEAD) Seal(out, nonce, plaintext, additionalData []byte) []byte
 		f.nonceMask[4+i] ^= b
 	}
 	var ciphertext []byte
-	subtle.WithDataIndependentTiming(func() { ciphertext = f.aead.Seal(out, f.nonceMask[:], plaintext, additionalData) })
+	withDataIndependentTiming(func() { ciphertext = f.aead.Seal(out, f.nonceMask[:], plaintext, additionalData) })
 	for i, b := range nonce {
 		f.nonceMask[4+i] ^= b
 	}
@@ -503,7 +502,7 @@ func (f *xorNonceAEAD) Open(out, nonce, ciphertext, additionalData []byte) ([]by
 	}
 	var plaintext []byte
 	var err error
-	subtle.WithDataIndependentTiming(func() { plaintext, err = f.aead.Open(out, f.nonceMask[:], ciphertext, additionalData) })
+	withDataIndependentTiming(func() { plaintext, err = f.aead.Open(out, f.nonceMask[:], ciphertext, additionalData) })
 	for i, b := range nonce {
 		f.nonceMask[4+i] ^= b
 	}
@@ -517,7 +516,7 @@ func aeadAESGCM(key, noncePrefix []byte) aead {
 	}
 	var aead cipher.AEAD
 	var err error
-	subtle.WithDataIndependentTiming(func() {
+	withDataIndependentTiming(func() {
 		var block cipher.Block
 		block, err = aes.NewCipher(key)
 		if err != nil {
@@ -550,7 +549,7 @@ func aeadAESGCMTLS13(key, nonceMask []byte) aead {
 	}
 	var aead cipher.AEAD
 	var err error
-	subtle.WithDataIndependentTiming(func() {
+	withDataIndependentTiming(func() {
 		var block cipher.Block
 		block, err = aes.NewCipher(key)
 		if err != nil {
@@ -607,7 +606,7 @@ func newConstantTimeHash(h func() hash.Hash) func() hash.Hash {
 // tls10MAC implements the TLS 1.0 MAC function. RFC 2246, Section 6.2.3.
 func tls10MAC(h hash.Hash, out, seq, header, data, extra []byte) []byte {
 	var res []byte
-	subtle.WithDataIndependentTiming(func() {
+	withDataIndependentTiming(func() {
 		h.Reset()
 		h.Write(seq)
 		h.Write(header)

@@ -9,7 +9,6 @@ import (
 	"crypto/ecdh"
 	"crypto/hmac"
 	"crypto/mlkem"
-	"crypto/subtle"
 	"errors"
 	"hash"
 	"io"
@@ -22,7 +21,7 @@ import (
 // according to RFC 8446, Section 7.2.
 func (c *cipherSuiteTLS13) nextTrafficSecret(trafficSecret []byte) []byte {
 	var nextTrafficSecret []byte
-	subtle.WithDataIndependentTiming(func() {
+	withDataIndependentTiming(func() {
 		nextTrafficSecret = tls13ExpandLabel(c.hash.New, trafficSecret, "traffic upd", nil, c.hash.Size())
 	})
 	return nextTrafficSecret
@@ -30,7 +29,7 @@ func (c *cipherSuiteTLS13) nextTrafficSecret(trafficSecret []byte) []byte {
 
 // trafficKey generates traffic keys according to RFC 8446, Section 7.3.
 func (c *cipherSuiteTLS13) trafficKey(trafficSecret []byte) (key, iv []byte) {
-	subtle.WithDataIndependentTiming(func() {
+	withDataIndependentTiming(func() {
 		key = tls13ExpandLabel(c.hash.New, trafficSecret, "key", nil, c.keyLen)
 		iv = tls13ExpandLabel(c.hash.New, trafficSecret, "iv", nil, aeadNonceLength)
 	})
@@ -42,7 +41,7 @@ func (c *cipherSuiteTLS13) trafficKey(trafficSecret []byte) (key, iv []byte) {
 // selection.
 func (c *cipherSuiteTLS13) finishedHash(baseKey []byte, transcript hash.Hash) []byte {
 	var h []byte
-	subtle.WithDataIndependentTiming(func() {
+	withDataIndependentTiming(func() {
 		finishedKey := tls13ExpandLabel(c.hash.New, baseKey, "finished", nil, c.hash.Size())
 		verifyData := hmac.New(c.hash.New, finishedKey)
 		verifyData.Write(transcript.Sum(nil))
@@ -55,12 +54,12 @@ func (c *cipherSuiteTLS13) finishedHash(baseKey []byte, transcript hash.Hash) []
 // RFC 8446, Section 7.5.
 func (c *cipherSuiteTLS13) exportKeyingMaterial(s *tls13MasterSecret, transcript hash.Hash) func(string, []byte, int) ([]byte, error) {
 	var expMasterSecret *tls13ExporterMasterSecret
-	subtle.WithDataIndependentTiming(func() {
+	withDataIndependentTiming(func() {
 		expMasterSecret = s.ExporterMasterSecret(transcript)
 	})
 	return func(label string, context []byte, length int) ([]byte, error) {
 		var res []byte
-		subtle.WithDataIndependentTiming(func() { res = expMasterSecret.Exporter(label, context, length) })
+		withDataIndependentTiming(func() { res = expMasterSecret.Exporter(label, context, length) })
 		return res, nil
 	}
 }

@@ -410,7 +410,7 @@ func (hc *halfConn) decrypt(record []byte) ([]byte, recordType, error) {
 				c.SetIV(payload[:explicitNonceLen])
 				payload = payload[explicitNonceLen:]
 			}
-			subtle.WithDataIndependentTiming(func() {
+			withDataIndependentTiming(func() {
 				c.CryptBlocks(payload, payload)
 
 				// In a limited attempt to protect against CBC padding oracles like
@@ -456,7 +456,7 @@ func (hc *halfConn) decrypt(record []byte) ([]byte, recordType, error) {
 
 		var macAndPaddingGood int
 		var n int
-		subtle.WithDataIndependentTiming(func() {
+		withDataIndependentTiming(func() {
 			n = len(payload) - macSize - paddingLen
 			n = subtle.ConstantTimeSelect(int(uint32(n)>>31), 0, n) // if n < 0 { n = 0 }
 			record[3] = byte(n >> 8)

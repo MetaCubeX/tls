@@ -332,7 +332,7 @@ func (c *Conn) clientHandshake(ctx context.Context) (err error) {
 			return err
 		}
 		var earlyTrafficSecret []byte
-		subtle.WithDataIndependentTiming(func() { earlyTrafficSecret = earlySecret.ClientEarlyTrafficSecret(transcript) })
+		withDataIndependentTiming(func() { earlyTrafficSecret = earlySecret.ClientEarlyTrafficSecret(transcript) })
 		c.quicSetWriteSecret(QUICEncryptionLevelEarly, suite.id, earlyTrafficSecret)
 	}
 
@@ -550,7 +550,7 @@ func (c *Conn) loadSession(hello *clientHelloMsg) (
 	hello.pskBinders = [][]byte{make([]byte, cipherSuite.hash.Size())}
 
 	// Compute the PSK binders. See RFC 8446, Section 4.2.11.2.
-	subtle.WithDataIndependentTiming(func() {
+	withDataIndependentTiming(func() {
 		earlySecret = tls13NewEarlySecret(cipherSuite.hash.New, session.secret)
 		binderKey = earlySecret.ResumptionBinderKey()
 	})
