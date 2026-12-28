@@ -439,7 +439,7 @@ func TestQUICHandshakeError(t *testing.T) {
 	if !errors.Is(err, AlertError(alertBadCertificate)) {
 		t.Errorf("connection handshake terminated with error %q, want alertBadCertificate", err)
 	}
-	if _, ok := errors.AsType[*CertificateVerificationError](err); !ok {
+	if _, ok := errorsAsType[*CertificateVerificationError](err); !ok {
 		t.Errorf("connection handshake terminated with error %q, want CertificateVerificationError", err)
 	}
 
@@ -482,7 +482,7 @@ func TestQUICECHKeyError(t *testing.T) {
 	if err == nil {
 		t.Fatalf("handshake with GetEncryptedClientHelloKeys errors: nil, want error")
 	}
-	if _, ok := errors.AsType[AlertError](err); !ok {
+	if _, ok := errorsAsType[AlertError](err); !ok {
 		t.Errorf("connection handshake terminated with error %T (%v), want AlertError", err, err)
 	}
 	if !errors.Is(err, getECHKeysError) {
