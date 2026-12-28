@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"golang.org/x/crypto/cryptobyte"
+	"github.com/metacubex/cryptobyte"
 )
 
 func TestDecodeECHConfigLists(t *testing.T) {

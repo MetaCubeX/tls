@@ -33,7 +33,7 @@ import (
 	"testing"
 	"time"
 
-	"golang.org/x/crypto/cryptobyte"
+	"github.com/metacubex/cryptobyte"
 )
 
 var testTime = func() time.Time { return time.Unix(1476984729, 0) }

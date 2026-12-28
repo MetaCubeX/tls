@@ -3,6 +3,8 @@ module github.com/metacubex/tls
 go 1.20
 
 require (
+	github.com/metacubex/chacha20poly1305 v0.1.0
 	github.com/metacubex/cpu v0.1.3
+	github.com/metacubex/cryptobyte v0.1.0
 	github.com/metacubex/hkdf v0.1.1
 )

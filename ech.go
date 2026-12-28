@@ -15,7 +15,7 @@ import (
 	"slices"
 	"strings"
 
-	"golang.org/x/crypto/cryptobyte"
+	"github.com/metacubex/cryptobyte"
 )
 
 // echAEADTagLen is the AEAD tag length used to size HPKE ciphertexts in the
