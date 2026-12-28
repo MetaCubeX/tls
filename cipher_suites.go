@@ -10,8 +10,6 @@ import (
 	"crypto/cipher"
 	"crypto/des"
 	"crypto/hmac"
-	fipsaes "crypto/internal/fips140/aes"
-	"crypto/internal/fips140/aes/gcm"
 	"crypto/rc4"
 	"crypto/sha1"
 	"crypto/sha256"
@@ -520,12 +518,12 @@ func aeadAESGCM(key, noncePrefix []byte) aead {
 	var aead cipher.AEAD
 	var err error
 	subtle.WithDataIndependentTiming(func() {
-		var block *fipsaes.Block
-		block, err = fipsaes.New(key)
+		var block cipher.Block
+		block, err = aes.NewCipher(key)
 		if err != nil {
 			return
 		}
-		aead, err = gcm.NewGCMForTLS12(block)
+		aead, err = cipher.NewGCM(block)
 	})
 	if err != nil {
 		panic(err)
@@ -553,12 +551,12 @@ func aeadAESGCMTLS13(key, nonceMask []byte) aead {
 	var aead cipher.AEAD
 	var err error
 	subtle.WithDataIndependentTiming(func() {
-		var block *fipsaes.Block
-		block, err = fipsaes.New(key)
+		var block cipher.Block
+		block, err = aes.NewCipher(key)
 		if err != nil {
 			return
 		}
-		aead, err = gcm.NewGCMForTLS13(block)
+		aead, err = cipher.NewGCM(block)
 	})
 	if err != nil {
 		panic(err)
