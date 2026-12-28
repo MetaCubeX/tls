@@ -8,7 +8,6 @@ import (
 	"bytes"
 	"context"
 	"crypto"
-	"crypto/hkdf"
 	"crypto/hmac"
 	"crypto/rsa"
 	"crypto/subtle"
@@ -16,6 +15,8 @@ import (
 	"hash"
 	"slices"
 	"time"
+
+	"github.com/metacubex/hkdf"
 )
 
 type clientHandshakeStateTLS13 struct {

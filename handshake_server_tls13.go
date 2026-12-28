@@ -8,7 +8,6 @@ import (
 	"bytes"
 	"context"
 	"crypto"
-	"crypto/hkdf"
 	"crypto/hmac"
 	"crypto/hpke"
 	"crypto/rsa"
@@ -21,6 +20,8 @@ import (
 	"slices"
 	"sort"
 	"time"
+
+	"github.com/metacubex/hkdf"
 )
 
 // maxClientPSKIdentities is the number of client PSK identities the server will
