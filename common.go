@@ -17,7 +17,6 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha512"
-	"crypto/tls/internal/fips140tls"
 	"crypto/x509"
 	"errors"
 	"fmt"
@@ -532,10 +531,6 @@ type CertificateRequestInfo struct {
 	// Version is the TLS version that was negotiated for this connection.
 	Version uint16
 
-	// noFIPS140Restrictions mirrors Config.noFIPS140Restrictions for use with
-	// SupportsCertificate.
-	noFIPS140Restrictions bool
-
 	// ctx is the context of the handshake that is in progress.
 	ctx context.Context
 }
@@ -948,10 +943,6 @@ type Config struct {
 	// autoSessionTicketKeys is like sessionTicketKeys but is owned by the
 	// auto-rotation logic. See Config.ticketKeys.
 	autoSessionTicketKeys []ticketKey
-	// noFIPS140Restrictions disables the FIPS 140-3 TLS algorithm and certificate
-	// restrictions applied when GODEBUG=fips140=on is set. It does not override
-	// restrictions forced by importing crypto/tls/fipsonly.
-	noFIPS140Restrictions bool
 }
 
 // EncryptedClientHelloKey holds a private key that is associated
@@ -1081,7 +1072,6 @@ func (c *Config) Clone() *Config {
 		EncryptedClientHelloKeys:            c.EncryptedClientHelloKeys,
 		sessionTicketKeys:                   c.sessionTicketKeys,
 		autoSessionTicketKeys:               c.autoSessionTicketKeys,
-		noFIPS140Restrictions:               c.noFIPS140Restrictions,
 	}
 }
 
@@ -1227,15 +1217,6 @@ func (c *Config) time() time.Time {
 	return t()
 }
 
-// fips140Restrictions reports whether FIPS 140-3 TLS restrictions should be
-// enforced given a per-Config opt-out.
-func fips140Restrictions(noFIPS140Restrictions bool) bool {
-	if fips140tls.Forced() {
-		return true
-	}
-	return fips140tls.Required() && !noFIPS140Restrictions
-}
-
 func (c *Config) cipherSuites(aesGCMPreferred bool) []uint16 {
 	var cipherSuites []uint16
 	if c.CipherSuites == nil {
@@ -1244,11 +1225,6 @@ func (c *Config) cipherSuites(aesGCMPreferred bool) []uint16 {
 		cipherSuites = supportedCipherSuites(aesGCMPreferred)
 		cipherSuites = slices.DeleteFunc(cipherSuites, func(id uint16) bool {
 			return !slices.Contains(c.CipherSuites, id)
-		})
-	}
-	if fips140Restrictions(c.noFIPS140Restrictions) {
-		cipherSuites = slices.DeleteFunc(cipherSuites, func(id uint16) bool {
-			return !slices.Contains(allowedCipherSuitesFIPS, id)
 		})
 	}
 	return cipherSuites
@@ -1277,9 +1253,6 @@ const roleServer = false
 func (c *Config) supportedVersions(isClient, isQUIC bool) []uint16 {
 	versions := make([]uint16, 0, len(supportedVersions))
 	for _, v := range supportedVersions {
-		if fips140Restrictions(c != nil && c.noFIPS140Restrictions) && !slices.Contains(allowedSupportedVersionsFIPS, v) {
-			continue
-		}
 		if (kexPolicy == "pq" || authPolicy == "pq") && v < VersionTLS13 {
 			// Post-quantum algorithms are only available in TLS 1.3.
 			continue
@@ -1350,9 +1323,6 @@ func (c *Config) curveEnabled(version uint16, x CurveID) bool {
 		if !defaultCurveEnabled(x) {
 			return false
 		}
-	}
-	if fips140Restrictions(c != nil && c.noFIPS140Restrictions) && !slices.Contains(allowedCurvePreferencesFIPS, x) {
-		return false
 	}
 	if version < VersionTLS13 && isTLS13OnlyKeyExchange(x) {
 		return false
@@ -1505,7 +1475,7 @@ func (chi *ClientHelloInfo) SupportsCertificate(c *Certificate) error {
 	// If the client sent the signature_algorithms extension, ensure it supports
 	// schemes we can use with this certificate and TLS version.
 	if len(chi.SignatureSchemes) > 0 {
-		if _, err := selectSignatureScheme(vers, c, chi.SignatureSchemes, fips140Restrictions(config.noFIPS140Restrictions)); err != nil {
+		if _, err := selectSignatureScheme(vers, c, chi.SignatureSchemes); err != nil {
 			return supportsRSAFallback(err)
 		}
 	}
@@ -1606,7 +1576,7 @@ func (chi *ClientHelloInfo) SupportsCertificate(c *Certificate) error {
 // the server that sent the CertificateRequest. Otherwise, it returns an error
 // describing the reason for the incompatibility.
 func (cri *CertificateRequestInfo) SupportsCertificate(c *Certificate) error {
-	if _, err := selectSignatureScheme(cri.Version, c, cri.SignatureSchemes, fips140Restrictions(cri.noFIPS140Restrictions)); err != nil {
+	if _, err := selectSignatureScheme(cri.Version, c, cri.SignatureSchemes); err != nil {
 		return err
 	}
 
@@ -1837,13 +1807,13 @@ var testingOnlySupportedSignatureAlgorithms []SignatureScheme
 // handshake messages for the given range of TLS versions. An algorithm is
 // included if it is enabled at any version in the range and allowed by tlsauth
 // at the highest version offered.
-func supportedSignatureAlgorithms(minVers, maxVers uint16, fips140Restrictions bool) []SignatureScheme {
-	return enabledSignatureAlgorithms(minVers, maxVers, sigAlgHandshake, fips140Restrictions)
+func supportedSignatureAlgorithms(minVers, maxVers uint16) []SignatureScheme {
+	return enabledSignatureAlgorithms(minVers, maxVers, sigAlgHandshake)
 }
 
 // enabledSignatureAlgorithms returns the signature algorithms enabled for the
 // given use at any TLS version in the range, subject to tlsauth at maxVers.
-func enabledSignatureAlgorithms(minVers, maxVers uint16, use sigAlgUse, fips140Restrictions bool) []SignatureScheme {
+func enabledSignatureAlgorithms(minVers, maxVers uint16, use sigAlgUse) []SignatureScheme {
 	sigAlgs := defaultSupportedSignatureAlgorithms()
 	if testingOnlySupportedSignatureAlgorithms != nil {
 		sigAlgs = slices.Clone(testingOnlySupportedSignatureAlgorithms)
@@ -1855,7 +1825,7 @@ func enabledSignatureAlgorithms(minVers, maxVers uint16, use sigAlgUse, fips140R
 			return true
 		}
 		for v := minVers; v <= maxVers; v++ {
-			if !isDisabledSignatureAlgorithm(v, s, use, fips140Restrictions) {
+			if !isDisabledSignatureAlgorithm(v, s, use) {
 				return false
 			}
 		}
@@ -1879,10 +1849,7 @@ const (
 
 var tlssha1 = godebug.New("tlssha1")
 
-func isDisabledSignatureAlgorithm(version uint16, s SignatureScheme, use sigAlgUse, fips140Restrictions bool) bool {
-	if fips140Restrictions && !slices.Contains(allowedSignatureAlgorithmsFIPS, s) {
-		return true
-	}
+func isDisabledSignatureAlgorithm(version uint16, s SignatureScheme, use sigAlgUse) bool {
 	if !authPolicyAllowsSignatureAlgorithm(version, s) {
 		return true
 	}
@@ -1949,11 +1916,11 @@ var tlssigalgscert = godebug.New("tlssigalgscert")
 // signature_algorithms and signature_algorithms_cert extensions to send in a
 // ClientHello or CertificateRequest for the given range of TLS versions. If
 // sigAlgsCert is nil, the signature_algorithms_cert extension is not sent.
-func advertisedSignatureAlgorithms(minVers, maxVers uint16, fips140Restrictions bool) (sigAlgs, sigAlgsCert []SignatureScheme) {
+func advertisedSignatureAlgorithms(minVers, maxVers uint16) (sigAlgs, sigAlgsCert []SignatureScheme) {
 	if tlssigalgscert.Value() == "1" {
 		tlssigalgscert.IncNonDefault()
-		return enabledSignatureAlgorithms(minVers, maxVers, sigAlgHandshake, fips140Restrictions),
-			enabledSignatureAlgorithms(minVers, maxVers, sigAlgLegacyCertificate, fips140Restrictions)
+		return enabledSignatureAlgorithms(minVers, maxVers, sigAlgHandshake),
+			enabledSignatureAlgorithms(minVers, maxVers, sigAlgLegacyCertificate)
 	}
 
 	// Some middleboxes reject signature_algorithms_cert if it lists algorithms
@@ -1962,7 +1929,7 @@ func advertisedSignatureAlgorithms(minVers, maxVers uint16, fips140Restrictions 
 	// signature_algorithms also applies to certificates (RFC 9846, Section
 	// 4.3.3), so it lists the certificate algorithms, which include the
 	// handshake ones. See go.dev/issue/81199.
-	return enabledSignatureAlgorithms(minVers, maxVers, sigAlgCertificate, fips140Restrictions), nil
+	return enabledSignatureAlgorithms(minVers, maxVers, sigAlgCertificate), nil
 }
 
 func isSupportedSignatureAlgorithm(sigAlg SignatureScheme, supportedSignatureAlgorithms []SignatureScheme) bool {
@@ -1982,56 +1949,6 @@ func (e *CertificateVerificationError) Error() string {
 
 func (e *CertificateVerificationError) Unwrap() error {
 	return e.Err
-}
-
-// allowedChains returns chains that are allowed to be used in a TLS connection
-// based on fips140Restrictions and on the tlsauth GODEBUG setting. If this
-// results in no chains it returns an error.
-func allowedChains(chains [][]*x509.Certificate, fips140Restrictions bool) ([][]*x509.Certificate, error) {
-	chains, err := fipsAllowedChains(chains, fips140Restrictions)
-	if err != nil {
-		return nil, err
-	}
-	return authPolicyAllowedChains(chains)
-}
-
-// fipsAllowedChains returns chains that are allowed to be used in a TLS connection
-// based on fips140Restrictions.
-//
-// If fips140Restrictions is false, the chains are returned as-is with no processing.
-// Otherwise, the returned chains are filtered to only those allowed by FIPS 140-3.
-// If this results in no chains it returns an error.
-func fipsAllowedChains(chains [][]*x509.Certificate, fips140Restrictions bool) ([][]*x509.Certificate, error) {
-	if !fips140Restrictions {
-		return chains, nil
-	}
-
-	permittedChains := make([][]*x509.Certificate, 0, len(chains))
-	for _, chain := range chains {
-		if fipsAllowChain(chain) {
-			permittedChains = append(permittedChains, chain)
-		}
-	}
-
-	if len(permittedChains) == 0 {
-		return nil, errors.New("tls: no FIPS compatible certificate chains found")
-	}
-
-	return permittedChains, nil
-}
-
-func fipsAllowChain(chain []*x509.Certificate) bool {
-	if len(chain) == 0 {
-		return false
-	}
-
-	for _, cert := range chain {
-		if !isCertificateAllowedFIPS(cert) {
-			return false
-		}
-	}
-
-	return true
 }
 
 // anyValidVerifiedChain reports if at least one of the chains in verifiedChains

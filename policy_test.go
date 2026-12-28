@@ -8,15 +8,18 @@ import (
 	"bytes"
 	"context"
 	"crypto/ecdh"
+	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/fips140"
 	"crypto/hpke"
 	"crypto/internal/cryptotest"
-	"crypto/tls/internal/fips140tls"
+	"crypto/rand"
 	"crypto/x509"
+	"crypto/x509/pkix"
 	"fmt"
 	"internal/testenv"
 	"io"
+	"math/big"
 	"os"
 	"slices"
 	"strings"
@@ -63,9 +66,7 @@ func TestPolicyCurves(t *testing.T) {
 	for _, test := range tests {
 		t.Run(fmt.Sprintf("tlskex=%s/tlsauth=%s/%s", test.kex, test.auth, VersionName(test.version)), func(t *testing.T) {
 			setPolicy(t, test.kex, test.auth)
-			want := slices.DeleteFunc(slices.Clone(test.want), func(c CurveID) bool {
-				return fips140tls.Required() && c == X25519
-			})
+			want := test.want
 			// The policy is a filter, so it applies to CurvePreferences, too.
 			config := &Config{CurvePreferences: all}
 			if got := config.curvePreferences(test.version); !slices.Equal(got, want) {
@@ -76,9 +77,6 @@ func TestPolicyCurves(t *testing.T) {
 }
 
 func TestPolicySignatureAlgorithms(t *testing.T) {
-	if fips140tls.Required() {
-		t.Skip("the lists are different in TLS FIPS mode")
-	}
 	cryptotest.MustMinimumFIPS140ModuleVersion(t, "v1.26.0") // for ML-DSA
 	mldsa := []SignatureScheme{MLDSA44, MLDSA65, MLDSA87}
 	tls13 := []SignatureScheme{MLDSA44, MLDSA65, MLDSA87, PSSWithSHA256, ECDSAWithP256AndSHA256,
@@ -107,7 +105,7 @@ func TestPolicySignatureAlgorithms(t *testing.T) {
 	for _, test := range tests {
 		t.Run(fmt.Sprintf("tlskex=%s/tlsauth=%s/%s", test.kex, test.auth, VersionName(test.version)), func(t *testing.T) {
 			setPolicy(t, test.kex, test.auth)
-			if got := supportedSignatureAlgorithms(test.version, test.version, false); !slices.Equal(got, test.want) {
+			if got := supportedSignatureAlgorithms(test.version, test.version); !slices.Equal(got, test.want) {
 				t.Errorf("got signature algorithms %v, want %v", got, test.want)
 			}
 		})
@@ -116,14 +114,14 @@ func TestPolicySignatureAlgorithms(t *testing.T) {
 	// A P-384 key can sign with ECDSAWithP256AndSHA256 in TLS 1.2.
 	setPolicy(t, "all", "no256ecc")
 	sigAlgs := []SignatureScheme{ECDSAWithP256AndSHA256}
-	if got, err := selectSignatureScheme(VersionTLS12, &testECDSAP384Cert, sigAlgs, false); err != nil || got != ECDSAWithP256AndSHA256 {
+	if got, err := selectSignatureScheme(VersionTLS12, &testECDSAP384Cert, sigAlgs); err != nil || got != ECDSAWithP256AndSHA256 {
 		t.Errorf("selected %v, %v for a P-384 key in TLS 1.2, want ECDSAWithP256AndSHA256", got, err)
 	}
 
 	// SHA-1 is left to the tlssha1 GODEBUG setting.
 	t.Setenv("GODEBUG", "tlssha1=1")
 	sha1 := []SignatureScheme{PKCS1WithSHA1, ECDSAWithSHA1}
-	if got := supportedSignatureAlgorithms(VersionTLS12, VersionTLS12, false); !slices.Equal(got[max(len(got)-2, 0):], sha1) {
+	if got := supportedSignatureAlgorithms(VersionTLS12, VersionTLS12); !slices.Equal(got[max(len(got)-2, 0):], sha1) {
 		t.Errorf("got signature algorithms %v with tlssha1=1, want them to end with %v", got, sha1)
 	}
 }
@@ -152,9 +150,6 @@ func TestPolicyHandshake(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if fips140tls.Required() && (test.cert.Leaf == testEd25519Cert.Leaf || test.maxVersion < VersionTLS12) {
-				t.Skip("skipping test not compatible with TLS FIPS mode")
-			}
 			setPolicy(t, test.kex, test.auth)
 			serverConfig := &Config{Certificates: []Certificate{test.cert}, Time: testTime,
 				MinVersion: VersionTLS10}
@@ -221,9 +216,6 @@ func TestPolicyCertificateSelection(t *testing.T) {
 	// client doesn't send signature_algorithms, like before TLS 1.2.
 	for _, version := range []uint16{VersionTLS10, VersionTLS11, VersionTLS12, VersionTLS13} {
 		t.Run(VersionName(version), func(t *testing.T) {
-			if fips140tls.Required() && version < VersionTLS12 {
-				t.Skip("skipping test not compatible with TLS FIPS mode")
-			}
 			setPolicy(t, "all", "no256ecc")
 			serverConfig := &Config{Certificates: []Certificate{testECDSAP256Cert, testECDSAP384Cert},
 				Time: testTime, MinVersion: VersionTLS10}
@@ -240,36 +232,88 @@ func TestPolicyCertificateSelection(t *testing.T) {
 	}
 }
 
+type policyCertificate struct {
+	der  []byte
+	cert *x509.Certificate
+	key  *ecdsa.PrivateKey
+}
+
+func newPolicyKey(t *testing.T, curve elliptic.Curve) *ecdsa.PrivateKey {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(curve, rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return key
+}
+
+func newPolicyCert(t *testing.T, name string, key *ecdsa.PrivateKey, parent *policyCertificate, isCA bool) *policyCertificate {
+	t.Helper()
+	// Cross-signed copies of an intermediate must have the same subject.
+	org, _, _ := strings.Cut(name, "_")
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		Subject: pkix.Name{
+			Organization: []string{org},
+		},
+		NotBefore: time.Unix(0, 0),
+		NotAfter:  time.Unix(0, 0),
+
+		KeyUsage:              x509.KeyUsageKeyEncipherment | x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
+		BasicConstraintsValid: true,
+	}
+	if isCA {
+		tmpl.IsCA = true
+		tmpl.KeyUsage |= x509.KeyUsageCertSign
+	} else {
+		tmpl.DNSNames = []string{"example.com"}
+	}
+	issuer, signer := tmpl, key
+	if parent != nil {
+		issuer, signer = parent.cert, parent.key
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, issuer, &key.PublicKey, signer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &policyCertificate{der: der, cert: cert, key: key}
+}
+
 type policyCerts struct {
-	rootP384, rootP256 *fipsCertificate
-	p384, p256         *fipsCertificate // leaves issued by rootP384
-	p384UnderP256      *fipsCertificate // leaf issued by rootP256
+	rootP384, rootP256 *policyCertificate
+	p384, p256         *policyCertificate // leaves issued by rootP384
+	p384UnderP256      *policyCertificate // leaf issued by rootP256
 }
 
 func newPolicyCerts(t *testing.T) policyCerts {
-	const ca, leaf = fipsCertCA | fipsCertFIPSOK, fipsCertLeaf | fipsCertFIPSOK
+	const ca, leaf = true, false
 	var c policyCerts
-	c.rootP384 = fipsCert(t, "RP384", fipsECDSAKey(t, elliptic.P384()), nil, ca)
-	c.rootP256 = fipsCert(t, "RP256", fipsECDSAKey(t, elliptic.P256()), nil, ca)
-	c.p384 = fipsCert(t, "L1_RP384", fipsECDSAKey(t, elliptic.P384()), c.rootP384, leaf)
-	c.p256 = fipsCert(t, "L2_RP384", fipsECDSAKey(t, elliptic.P256()), c.rootP384, leaf)
-	c.p384UnderP256 = fipsCert(t, "L3_RP256", fipsECDSAKey(t, elliptic.P384()), c.rootP256, leaf)
+	c.rootP384 = newPolicyCert(t, "RP384", newPolicyKey(t, elliptic.P384()), nil, ca)
+	c.rootP256 = newPolicyCert(t, "RP256", newPolicyKey(t, elliptic.P256()), nil, ca)
+	c.p384 = newPolicyCert(t, "L1_RP384", newPolicyKey(t, elliptic.P384()), c.rootP384, leaf)
+	c.p256 = newPolicyCert(t, "L2_RP384", newPolicyKey(t, elliptic.P256()), c.rootP384, leaf)
+	c.p384UnderP256 = newPolicyCert(t, "L3_RP256", newPolicyKey(t, elliptic.P384()), c.rootP256, leaf)
 	return c
 }
 
 type policyPeers struct {
-	serverCert *fipsCertificate
-	serverRoot *fipsCertificate // nil to not verify the server certificate
-	clientCert *fipsCertificate // nil for no client certificate
-	clientRoot *fipsCertificate // nil to not verify the client certificate
+	serverCert *policyCertificate
+	serverRoot *policyCertificate // nil to not verify the server certificate
+	clientCert *policyCertificate // nil for no client certificate
+	clientRoot *policyCertificate // nil to not verify the client certificate
 }
 
 func (p policyPeers) configs(version uint16) (clientConfig, serverConfig *Config) {
 	now := func() time.Time { return time.Unix(0, 0) }
-	certificate := func(c *fipsCertificate) []Certificate {
+	certificate := func(c *policyCertificate) []Certificate {
 		return []Certificate{{Certificate: [][]byte{c.der}, PrivateKey: c.key, Leaf: c.cert}}
 	}
-	pool := func(c *fipsCertificate) *x509.CertPool {
+	pool := func(c *policyCertificate) *x509.CertPool {
 		pool := x509.NewCertPool()
 		pool.AddCert(c.cert)
 		return pool
@@ -334,9 +378,6 @@ func TestPolicyCertificates(t *testing.T) {
 }
 
 func TestPolicyLegacyClientCertificate(t *testing.T) {
-	if fips140tls.Required() {
-		t.Skip("skipping test not compatible with TLS FIPS mode")
-	}
 	setPolicy(t, "all", "no256ecc")
 	c, s := localPipe(t)
 	defer c.Close()
@@ -482,15 +523,15 @@ func TestPolicyResumption(t *testing.T) {
 }
 
 func TestPolicyResumptionChains(t *testing.T) {
-	const ca, leaf = fipsCertCA | fipsCertFIPSOK, fipsCertLeaf | fipsCertFIPSOK
+	const ca, leaf = true, false
 	// The leaf chains to both a P-384 and a P-256 root, through two
 	// certificates of the same intermediate.
-	rootP384 := fipsCert(t, "RA", fipsECDSAKey(t, elliptic.P384()), nil, ca)
-	rootP256 := fipsCert(t, "RB", fipsECDSAKey(t, elliptic.P256()), nil, ca)
-	intermediateKey := fipsECDSAKey(t, elliptic.P384())
-	intermediateA := fipsCert(t, "I_RA", intermediateKey, rootP384, ca)
-	intermediateB := fipsCert(t, "I_RB", intermediateKey, rootP256, ca)
-	l := fipsCert(t, "L_I", fipsECDSAKey(t, elliptic.P384()), intermediateA, leaf)
+	rootP384 := newPolicyCert(t, "RA", newPolicyKey(t, elliptic.P384()), nil, ca)
+	rootP256 := newPolicyCert(t, "RB", newPolicyKey(t, elliptic.P256()), nil, ca)
+	intermediateKey := newPolicyKey(t, elliptic.P384())
+	intermediateA := newPolicyCert(t, "I_RA", intermediateKey, rootP384, ca)
+	intermediateB := newPolicyCert(t, "I_RB", intermediateKey, rootP256, ca)
+	l := newPolicyCert(t, "L_I", newPolicyKey(t, elliptic.P384()), intermediateA, leaf)
 	cert := Certificate{Certificate: [][]byte{l.der, intermediateA.der, intermediateB.der}, PrivateKey: l.key}
 	roots := x509.NewCertPool()
 	roots.AddCert(rootP384.cert)
@@ -693,9 +734,6 @@ func testECHConfigs(keys ...EncryptedClientHelloKey) (clientConfig, serverConfig
 }
 
 func TestPolicyECH(t *testing.T) {
-	if fips140tls.Required() {
-		t.Skip("skipping test not compatible with TLS FIPS mode")
-	}
 	x25519 := testECHKey(t, 1, hpke.DHKEM(ecdh.X25519()))
 	p256 := testECHKey(t, 2, hpke.DHKEM(ecdh.P256()))
 	p384 := testECHKey(t, 3, hpke.DHKEM(ecdh.P384()))

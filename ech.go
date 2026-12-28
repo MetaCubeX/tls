@@ -691,7 +691,7 @@ func (c *Conn) processECHClientHello(outer *clientHelloMsg, echKeys []EncryptedC
 //
 // This extension is placed in the outer ClientHello derived from hello, as
 // specified in RFC 9849, Section 6.2.
-func newGreaseECHExtension(rand io.Reader, hello *clientHelloMsg, fips140Restrictions bool) ([]byte, error) {
+func newGreaseECHExtension(rand io.Reader, hello *clientHelloMsg) ([]byte, error) {
 	const echGreaseMaxNameLength = 128
 
 	kdfID := hpke.HKDFSHA256().ID()
@@ -699,9 +699,6 @@ func newGreaseECHExtension(rand io.Reader, hello *clientHelloMsg, fips140Restric
 		hpke.AES128GCM(),
 		hpke.AES256GCM(),
 		hpke.ChaCha20Poly1305(),
-	}
-	if fips140Restrictions {
-		aeads = aeads[:2]
 	}
 
 	var b [2]byte
@@ -714,9 +711,6 @@ func newGreaseECHExtension(rand io.Reader, hello *clientHelloMsg, fips140Restric
 	// For ECH GREASE we only need an encoded ephemeral pubkey to encap to.
 	// We generate a throw-away key pair for this purpose.
 	curve := ecdh.X25519()
-	if fips140Restrictions {
-		curve = ecdh.P256()
-	}
 	priv, err := curve.GenerateKey(rand)
 	if err != nil {
 		return nil, err
