@@ -6,3 +6,7 @@ github.com/metacubex/cryptobyte v0.1.0 h1:xQLEh9vY5hj7CnviGJztUlqSYy6+fbzjr1KZG4
 github.com/metacubex/cryptobyte v0.1.0/go.mod h1:qU+3EsduhCfBVzauZwWEzrEv68yDwF52CIDWB37+Vlg=
 github.com/metacubex/hkdf v0.1.1 h1:iyWWzn2HOHVZGYzQcw2SB6sb6vGlHFgYs8HJRgnz6Ks=
 github.com/metacubex/hkdf v0.1.1/go.mod h1:3seEfds3smgTAXqUGn+tgEJH3uXdsUjOiduG/2EtvZ4=
+github.com/metacubex/mlkem v0.1.1 h1:mSLdEtUsh5Fmct5mw1vEuaj4amCu69UDlIEPBZ8XjB8=
+github.com/metacubex/mlkem v0.1.1/go.mod h1:IYjQJT5UX//B9f0GwEbwCULZSyg0nbQRo5Z1vJds45w=
+github.com/metacubex/sha3 v0.1.0 h1:rw6V8iLp8hUrOiRufIbRIAAaIMoAjmekqcb859plrlE=
+github.com/metacubex/sha3 v0.1.0/go.mod h1:J+l6VdS2s1sK8N3XKF5Lw+SPTxC6F2OfmPtktAK0aSw=
