@@ -156,7 +156,9 @@ func TestUPKIIndexLookupConcurrent(t *testing.T) {
 	var wg sync.WaitGroup
 	errs := make(chan error, workerCount)
 	for worker := 0; worker < workerCount; worker++ {
-		wg.Go(func() {
+		wg.Add(1)
+		go func(worker int) {
+			defer wg.Done()
 			for iteration := 0; iteration < lookupsPerWorker; iteration++ {
 				i := (worker + iteration) % len(filters)
 				got, err := idx.lookup(upkiLogID{byte(i + 1)}, queryTime)
@@ -169,7 +171,7 @@ func TestUPKIIndexLookupConcurrent(t *testing.T) {
 					return
 				}
 			}
-		})
+		}(worker)
 	}
 	wg.Wait()
 	close(errs)
