@@ -5,10 +5,8 @@
 package tls
 
 import (
-	"internal/syscall/windows"
 	"io"
 	"os"
-	"path/filepath"
 	"syscall"
 )
 
@@ -21,21 +19,16 @@ func upkiReadFilterFile(path string) ([]byte, error) {
 	return io.ReadAll(f)
 }
 
-// windows.Openat shares delete access so a cache producer can replace the
-// index or remove an obsolete filter while a check is reading it.
+// Share delete access so the cache producer can replace the index or
+// remove an obsolete filter while a check is reading it.
 func upkiOpenCacheFile(path string) (*os.File, error) {
-	parent, err := os.OpenFile(filepath.Dir(path), os.O_RDONLY|windows.O_DIRECTORY, 0)
+	name, err := syscall.UTF16PtrFromString(path)
 	if err != nil {
-		return nil, err
+		return nil, &os.PathError{Op: "open", Path: path, Err: err}
 	}
-	defer parent.Close()
-
-	handle, err := windows.Openat(
-		syscall.Handle(parent.Fd()),
-		filepath.Base(path),
-		syscall.O_RDONLY|syscall.O_CLOEXEC,
-		0,
-	)
+	const share = syscall.FILE_SHARE_READ | syscall.FILE_SHARE_WRITE | syscall.FILE_SHARE_DELETE
+	handle, err := syscall.CreateFile(name, syscall.GENERIC_READ, share, nil,
+		syscall.OPEN_EXISTING, syscall.FILE_ATTRIBUTE_NORMAL, 0)
 	if err != nil {
 		return nil, &os.PathError{Op: "open", Path: path, Err: err}
 	}

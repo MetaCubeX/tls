@@ -744,14 +744,13 @@ func upkiReplaceTestIndex(t *testing.T, dir string, data []byte) {
 	if err := os.WriteFile(filepath.Join(dir, temporary), data, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	// Root.Rename uses delete-sharing-compatible replacement semantics on
-	// Windows, matching the cache publication protocol.
-	root, err := os.OpenRoot(dir)
-	if err != nil {
+	// On Windows os.Rename cannot replace an open file. Move the old
+	// index aside first, keeping its handle open for the initial lookup.
+	index := filepath.Join(dir, upkiIndexFilename)
+	if err := os.Rename(index, filepath.Join(dir, "old-index.bin")); err != nil {
 		t.Fatal(err)
 	}
-	defer root.Close()
-	if err := root.Rename(temporary, upkiIndexFilename); err != nil {
+	if err := os.Rename(filepath.Join(dir, temporary), index); err != nil {
 		t.Fatal(err)
 	}
 }
