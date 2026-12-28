@@ -10,7 +10,6 @@ import (
 	"crypto/cipher"
 	"crypto/des"
 	"crypto/hmac"
-	"crypto/internal/boring"
 	fipsaes "crypto/internal/fips140/aes"
 	"crypto/internal/fips140/aes/gcm"
 	"crypto/rc4"
@@ -425,11 +424,7 @@ func cipherAES(key, iv []byte, isRead bool) any {
 // macSHA1 returns a SHA-1 based constant time MAC.
 func macSHA1(key []byte) hash.Hash {
 	h := sha1.New
-	// The BoringCrypto SHA1 does not have a constant-time
-	// checksum function, so don't try to use it.
-	if !boring.Enabled {
-		h = newConstantTimeHash(h)
-	}
+	h = newConstantTimeHash(h)
 	return hmac.New(h, key)
 }
 
@@ -524,28 +519,16 @@ func aeadAESGCM(key, noncePrefix []byte) aead {
 	}
 	var aead cipher.AEAD
 	var err error
-	if boring.Enabled {
-		aes, err := aes.NewCipher(key)
+	subtle.WithDataIndependentTiming(func() {
+		var block *fipsaes.Block
+		block, err = fipsaes.New(key)
 		if err != nil {
-			panic(err)
+			return
 		}
-		aead, err = boring.NewGCMTLS(aes)
-		if err != nil {
-			panic(err)
-		}
-	} else {
-		boring.Unreachable()
-		subtle.WithDataIndependentTiming(func() {
-			var block *fipsaes.Block
-			block, err = fipsaes.New(key)
-			if err != nil {
-				return
-			}
-			aead, err = gcm.NewGCMForTLS12(block)
-		})
-		if err != nil {
-			panic(err)
-		}
+		aead, err = gcm.NewGCMForTLS12(block)
+	})
+	if err != nil {
+		panic(err)
 	}
 
 	ret := &prefixNonceAEAD{aead: aead}
@@ -569,28 +552,16 @@ func aeadAESGCMTLS13(key, nonceMask []byte) aead {
 	}
 	var aead cipher.AEAD
 	var err error
-	if boring.Enabled {
-		aes, err := aes.NewCipher(key)
+	subtle.WithDataIndependentTiming(func() {
+		var block *fipsaes.Block
+		block, err = fipsaes.New(key)
 		if err != nil {
-			panic(err)
+			return
 		}
-		aead, err = boring.NewGCMTLS13(aes)
-		if err != nil {
-			panic(err)
-		}
-	} else {
-		boring.Unreachable()
-		subtle.WithDataIndependentTiming(func() {
-			var block *fipsaes.Block
-			block, err = fipsaes.New(key)
-			if err != nil {
-				return
-			}
-			aead, err = gcm.NewGCMForTLS13(block)
-		})
-		if err != nil {
-			panic(err)
-		}
+		aead, err = gcm.NewGCMForTLS13(block)
+	})
+	if err != nil {
+		panic(err)
 	}
 
 	ret := &xorNonceAEAD{aead: aead}
@@ -630,7 +601,6 @@ func (c *cthWrapper) Write(p []byte) (int, error) { return c.h.Write(p) }
 func (c *cthWrapper) Sum(b []byte) []byte         { return c.h.ConstantTimeSum(b) }
 
 func newConstantTimeHash(h func() hash.Hash) func() hash.Hash {
-	boring.Unreachable()
 	return func() hash.Hash {
 		return &cthWrapper{h().(constantTimeHash)}
 	}
