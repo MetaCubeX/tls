@@ -6,13 +6,12 @@ package tls
 
 import (
 	"bytes"
-	"cmp"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
 	"os"
-	"slices"
+	"sort"
 	"syscall"
 )
 
@@ -233,7 +232,7 @@ func upkiValidateEntrySections(logDir []byte, numLogs int, tablesEnd, fileSize i
 	// The spec leaves overlap between distinct logs' entry sections
 	// unspecified and says implementations SHOULD reject it; aliased
 	// sections would make one log's entries silently double as another's.
-	slices.SortFunc(spans, func(a, b span) int { return cmp.Compare(a.start, b.start) })
+	sort.Slice(spans, func(i, j int) bool { return spans[i].start < spans[j].start })
 	for i := 1; i < len(spans); i++ {
 		if spans[i].start < spans[i-1].end {
 			return fmt.Errorf("%w: entry sections [%d, %d) and [%d, %d) overlap",

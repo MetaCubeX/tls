@@ -10,10 +10,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"math"
 	"os"
 	"slices"
+	"sort"
 	"sync"
 	"testing"
 
@@ -329,9 +329,11 @@ func upkiEncodeTestIndex(filters []upkiTestIndexFilter) []byte {
 			})
 		}
 	}
-	logs := slices.SortedFunc(maps.Keys(byLog), func(a, b upkiLogID) int {
-		return bytes.Compare(a[:], b[:])
-	})
+	logs := make([]upkiLogID, 0, len(byLog))
+	for id := range byLog {
+		logs = append(logs, id)
+	}
+	sort.Slice(logs, func(i, j int) bool { return bytes.Compare(logs[i][:], logs[j][:]) < 0 })
 
 	var builder cryptobyte.Builder
 	builder.AddBytes([]byte(upkiIndexMagic))
