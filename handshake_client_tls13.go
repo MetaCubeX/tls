@@ -95,9 +95,7 @@ func (hs *clientHandshakeStateTLS13) handshake() error {
 			return err
 		}
 		var acceptConfirmation []byte
-		withDataIndependentTiming(func() {
-			acceptConfirmation = tls13ExpandLabel(h, prk, "ech accept confirmation", confTranscript.Sum(nil), 8)
-		})
+		acceptConfirmation = tls13ExpandLabel(h, prk, "ech accept confirmation", confTranscript.Sum(nil), 8)
 		if subtle.ConstantTimeCompare(acceptConfirmation, hs.serverHello.random[len(hs.serverHello.random)-8:]) == 1 {
 			hs.hello = hs.echContext.innerHello
 			c.serverName = c.config.ServerName
@@ -281,9 +279,7 @@ func (hs *clientHandshakeStateTLS13) processHelloRetryRequest() error {
 				return err
 			}
 			var acceptConfirmation []byte
-			withDataIndependentTiming(func() {
-				acceptConfirmation = tls13ExpandLabel(h, prk, "hrr ech accept confirmation", confTranscript.Sum(nil), 8)
-			})
+			acceptConfirmation = tls13ExpandLabel(h, prk, "hrr ech accept confirmation", confTranscript.Sum(nil), 8)
 			if subtle.ConstantTimeCompare(acceptConfirmation, hs.serverHello.encryptedClientHello) == 1 {
 				hello = hs.echContext.innerHello
 				c.serverName = c.config.ServerName
@@ -500,15 +496,13 @@ func (hs *clientHandshakeStateTLS13) establishHandshakeKeys() error {
 
 	earlySecret := hs.earlySecret
 	var clientSecret, serverSecret []byte
-	withDataIndependentTiming(func() {
-		if !hs.usingPSK {
-			earlySecret = tls13NewEarlySecret(hs.suite.hash.New, nil)
-		}
-		handshakeSecret := earlySecret.HandshakeSecret(sharedKey)
-		clientSecret = handshakeSecret.ClientHandshakeTrafficSecret(hs.transcript)
-		serverSecret = handshakeSecret.ServerHandshakeTrafficSecret(hs.transcript)
-		hs.masterSecret = handshakeSecret.MasterSecret()
-	})
+	if !hs.usingPSK {
+		earlySecret = tls13NewEarlySecret(hs.suite.hash.New, nil)
+	}
+	handshakeSecret := earlySecret.HandshakeSecret(sharedKey)
+	clientSecret = handshakeSecret.ClientHandshakeTrafficSecret(hs.transcript)
+	serverSecret = handshakeSecret.ServerHandshakeTrafficSecret(hs.transcript)
+	hs.masterSecret = handshakeSecret.MasterSecret()
 
 	c.setWriteTrafficSecret(hs.suite, QUICEncryptionLevelHandshake, clientSecret)
 	if err := c.setReadTrafficSecret(hs.suite, QUICEncryptionLevelHandshake, serverSecret, false); err != nil {
@@ -739,10 +733,8 @@ func (hs *clientHandshakeStateTLS13) readServerFinished() error {
 	// Derive secrets that take context through the server Finished.
 
 	var serverSecret []byte
-	withDataIndependentTiming(func() {
-		hs.trafficSecret = hs.masterSecret.ClientApplicationTrafficSecret(hs.transcript)
-		serverSecret = hs.masterSecret.ServerApplicationTrafficSecret(hs.transcript)
-	})
+	hs.trafficSecret = hs.masterSecret.ClientApplicationTrafficSecret(hs.transcript)
+	serverSecret = hs.masterSecret.ServerApplicationTrafficSecret(hs.transcript)
 	if err := c.setReadTrafficSecret(hs.suite, QUICEncryptionLevelApplication, serverSecret, false); err != nil {
 		return err
 	}
@@ -855,7 +847,7 @@ func (hs *clientHandshakeStateTLS13) sendClientFinished() error {
 	c.setWriteTrafficSecret(hs.suite, QUICEncryptionLevelApplication, hs.trafficSecret)
 
 	if !c.config.SessionTicketsDisabled && c.config.ClientSessionCache != nil {
-		withDataIndependentTiming(func() { c.resumptionSecret = hs.masterSecret.ResumptionMasterSecret(hs.transcript) })
+		c.resumptionSecret = hs.masterSecret.ResumptionMasterSecret(hs.transcript)
 	}
 
 	if c.quic != nil {
@@ -902,10 +894,8 @@ func (c *Conn) handleNewSessionTicket(msg *newSessionTicketMsgTLS13) error {
 	}
 
 	var psk []byte
-	withDataIndependentTiming(func() {
-		psk = tls13ExpandLabel(cipherSuite.hash.New, c.resumptionSecret, "resumption",
-			msg.nonce, cipherSuite.hash.Size())
-	})
+	psk = tls13ExpandLabel(cipherSuite.hash.New, c.resumptionSecret, "resumption",
+		msg.nonce, cipherSuite.hash.Size())
 
 	session := c.sessionState()
 	session.secret = psk

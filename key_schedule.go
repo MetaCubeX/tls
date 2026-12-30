@@ -21,18 +21,14 @@ import (
 // according to RFC 8446, Section 7.2.
 func (c *cipherSuiteTLS13) nextTrafficSecret(trafficSecret []byte) []byte {
 	var nextTrafficSecret []byte
-	withDataIndependentTiming(func() {
-		nextTrafficSecret = tls13ExpandLabel(c.hash.New, trafficSecret, "traffic upd", nil, c.hash.Size())
-	})
+	nextTrafficSecret = tls13ExpandLabel(c.hash.New, trafficSecret, "traffic upd", nil, c.hash.Size())
 	return nextTrafficSecret
 }
 
 // trafficKey generates traffic keys according to RFC 8446, Section 7.3.
 func (c *cipherSuiteTLS13) trafficKey(trafficSecret []byte) (key, iv []byte) {
-	withDataIndependentTiming(func() {
-		key = tls13ExpandLabel(c.hash.New, trafficSecret, "key", nil, c.keyLen)
-		iv = tls13ExpandLabel(c.hash.New, trafficSecret, "iv", nil, aeadNonceLength)
-	})
+	key = tls13ExpandLabel(c.hash.New, trafficSecret, "key", nil, c.keyLen)
+	iv = tls13ExpandLabel(c.hash.New, trafficSecret, "iv", nil, aeadNonceLength)
 	return
 }
 
@@ -41,12 +37,10 @@ func (c *cipherSuiteTLS13) trafficKey(trafficSecret []byte) (key, iv []byte) {
 // selection.
 func (c *cipherSuiteTLS13) finishedHash(baseKey []byte, transcript hash.Hash) []byte {
 	var h []byte
-	withDataIndependentTiming(func() {
-		finishedKey := tls13ExpandLabel(c.hash.New, baseKey, "finished", nil, c.hash.Size())
-		verifyData := hmac.New(c.hash.New, finishedKey)
-		verifyData.Write(transcript.Sum(nil))
-		h = verifyData.Sum(nil)
-	})
+	finishedKey := tls13ExpandLabel(c.hash.New, baseKey, "finished", nil, c.hash.Size())
+	verifyData := hmac.New(c.hash.New, finishedKey)
+	verifyData.Write(transcript.Sum(nil))
+	h = verifyData.Sum(nil)
 	return h
 }
 
@@ -54,12 +48,10 @@ func (c *cipherSuiteTLS13) finishedHash(baseKey []byte, transcript hash.Hash) []
 // RFC 8446, Section 7.5.
 func (c *cipherSuiteTLS13) exportKeyingMaterial(s *tls13MasterSecret, transcript hash.Hash) func(string, []byte, int) ([]byte, error) {
 	var expMasterSecret *tls13ExporterMasterSecret
-	withDataIndependentTiming(func() {
-		expMasterSecret = s.ExporterMasterSecret(transcript)
-	})
+	expMasterSecret = s.ExporterMasterSecret(transcript)
 	return func(label string, context []byte, length int) ([]byte, error) {
 		var res []byte
-		withDataIndependentTiming(func() { res = expMasterSecret.Exporter(label, context, length) })
+		res = expMasterSecret.Exporter(label, context, length)
 		return res, nil
 	}
 }

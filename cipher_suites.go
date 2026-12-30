@@ -460,7 +460,7 @@ func (f *prefixNonceAEAD) explicitNonceLen() int { return f.NonceSize() }
 func (f *prefixNonceAEAD) Seal(out, nonce, plaintext, additionalData []byte) []byte {
 	copy(f.nonce[4:], nonce)
 	var ciphertext []byte
-	withDataIndependentTiming(func() { ciphertext = f.aead.Seal(out, f.nonce[:], plaintext, additionalData) })
+	ciphertext = f.aead.Seal(out, f.nonce[:], plaintext, additionalData)
 	return ciphertext
 }
 
@@ -468,7 +468,7 @@ func (f *prefixNonceAEAD) Open(out, nonce, ciphertext, additionalData []byte) ([
 	copy(f.nonce[4:], nonce)
 	var plaintext []byte
 	var err error
-	withDataIndependentTiming(func() { plaintext, err = f.aead.Open(out, f.nonce[:], ciphertext, additionalData) })
+	plaintext, err = f.aead.Open(out, f.nonce[:], ciphertext, additionalData)
 	return plaintext, err
 }
 
@@ -488,7 +488,7 @@ func (f *xorNonceAEAD) Seal(out, nonce, plaintext, additionalData []byte) []byte
 		f.nonceMask[4+i] ^= b
 	}
 	var ciphertext []byte
-	withDataIndependentTiming(func() { ciphertext = f.aead.Seal(out, f.nonceMask[:], plaintext, additionalData) })
+	ciphertext = f.aead.Seal(out, f.nonceMask[:], plaintext, additionalData)
 	for i, b := range nonce {
 		f.nonceMask[4+i] ^= b
 	}
@@ -502,7 +502,7 @@ func (f *xorNonceAEAD) Open(out, nonce, ciphertext, additionalData []byte) ([]by
 	}
 	var plaintext []byte
 	var err error
-	withDataIndependentTiming(func() { plaintext, err = f.aead.Open(out, f.nonceMask[:], ciphertext, additionalData) })
+	plaintext, err = f.aead.Open(out, f.nonceMask[:], ciphertext, additionalData)
 	for i, b := range nonce {
 		f.nonceMask[4+i] ^= b
 	}
@@ -514,21 +514,16 @@ func aeadAESGCM(key, noncePrefix []byte) aead {
 	if len(noncePrefix) != noncePrefixLength {
 		panic("tls: internal error: wrong nonce length")
 	}
-	var aead cipher.AEAD
-	var err error
-	withDataIndependentTiming(func() {
-		var block cipher.Block
-		block, err = aes.NewCipher(key)
-		if err != nil {
-			return
-		}
-		aead, err = cipher.NewGCM(block)
-	})
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		panic(err)
+	}
+	gcm, err := cipher.NewGCM(block)
 	if err != nil {
 		panic(err)
 	}
 
-	ret := &prefixNonceAEAD{aead: aead}
+	ret := &prefixNonceAEAD{aead: gcm}
 	copy(ret.nonce[:], noncePrefix)
 	return ret
 }
@@ -547,21 +542,16 @@ func aeadAESGCMTLS13(key, nonceMask []byte) aead {
 	if len(nonceMask) != aeadNonceLength {
 		panic("tls: internal error: wrong nonce length")
 	}
-	var aead cipher.AEAD
-	var err error
-	withDataIndependentTiming(func() {
-		var block cipher.Block
-		block, err = aes.NewCipher(key)
-		if err != nil {
-			return
-		}
-		aead, err = cipher.NewGCM(block)
-	})
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		panic(err)
+	}
+	gcm, err := cipher.NewGCM(block)
 	if err != nil {
 		panic(err)
 	}
 
-	ret := &xorNonceAEAD{aead: aead}
+	ret := &xorNonceAEAD{aead: gcm}
 	copy(ret.nonceMask[:], nonceMask)
 	return ret
 }
@@ -606,16 +596,14 @@ func newConstantTimeHash(h func() hash.Hash) func() hash.Hash {
 // tls10MAC implements the TLS 1.0 MAC function. RFC 2246, Section 6.2.3.
 func tls10MAC(h hash.Hash, out, seq, header, data, extra []byte) []byte {
 	var res []byte
-	withDataIndependentTiming(func() {
-		h.Reset()
-		h.Write(seq)
-		h.Write(header)
-		h.Write(data)
-		res = h.Sum(out)
-		if extra != nil {
-			h.Write(extra)
-		}
-	})
+	h.Reset()
+	h.Write(seq)
+	h.Write(header)
+	h.Write(data)
+	res = h.Sum(out)
+	if extra != nil {
+		h.Write(extra)
+	}
 	return res
 }
 
